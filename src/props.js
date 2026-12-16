@@ -19,21 +19,55 @@ function stepLoose(obj, radius, bounce, dt) {
   obj.y += radius;
 }
 
-function updateProps(dt, pxCenter, pyCenter) {
-  // 1. Цепи
-  WORLD.chains.forEach(ch => {
-    ch.nodes.forEach((n, idx) => {
-      if (idx === 0) { n.x = ch.anchorX; n.y = ch.anchorY; return; }
-      if (Math.abs(n.x - pxCenter) < 24 && Math.abs(n.y - pyCenter) < 34 && Math.abs(player.vx) > 60) {
-        n.vx += player.vx * 6 * dt;
+// A sleeping chain has no spring cost. When displaced, predict the free
+// motion, share the length error, then pin each link to its parent.
+function advanceChain(ch, dt, px, py) {
+  const links = ch.nodes;
+  const touching = Math.abs(player.vx) > 60 && Math.abs(ch.anchorX-px) < links.length*12 + 24 &&
+    Math.abs(ch.anchorY-py) < links.length*12 + 34;
+  if (!ch.awake && !touching) return;
+  for (let i=1; i<links.length; i++) {
+    const n = links[i];
+    if (touching && Math.abs(n.x-px) < 24 && Math.abs(n.y-py) < 34) n.vx += player.vx * 6 * dt;
+    n.oldX = n.x;
+    n.oldY = n.y;
+    n.x += n.vx * dt;
+    n.y += (n.vy + GRAVITY * dt) * dt;
+  }
+  let energy = 0;
+  const decay = Math.exp(-2.3 * dt);
+  for (let pass=0; pass<4; pass++) {
+    const pin = pass === 3;
+    for (let i=1; i<links.length; i++) {
+      const a = links[i-1], b = links[i];
+      const dx = b.x-a.x, dy = b.y-a.y;
+      const distance = Math.hypot(dx, dy);
+      const share = pin || i===1 ? 1 : .5;
+      if (distance < 1e-6) {
+        b.y = a.y+12;
+      } else {
+        const d = (1 - 12/distance) * share;
+        b.x -= dx*d; b.y -= dy*d;
+        if (share < 1) { a.x += dx*d; a.y += dy*d; }
       }
-      const prev = ch.nodes[idx - 1];
-      const force = (prev.x - n.x) * 38;
-      n.vx = (n.vx + force * dt) * Math.pow(0.08, dt);
-      n.x += n.vx * dt;
-      n.y = ch.anchorY + idx * 12;
-    });
-  });
+      if (pin) {
+        b.vx = (b.x-b.oldX) * decay / dt;
+        b.vy = (b.y-b.oldY) * decay / dt;
+        energy += Math.abs(b.vx) + Math.abs(b.vy) + Math.abs(b.x-ch.anchorX);
+      }
+    }
+  }
+  ch.awake = energy > 1;
+  if (!ch.awake) {
+    for(let i=1; i<links.length; i++) {
+      const n = links[i];
+      n.x = ch.anchorX; n.y = ch.anchorY+i*12; n.vx = n.vy = 0;
+    }
+  }
+}
+
+function updateProps(dt, pxCenter, pyCenter) {
+  for (const chain of WORLD.chains) advanceChain(chain, dt, pxCenter, pyCenter);
 
   // 2. Люстры
   WORLD.chandeliers.forEach(c => {
@@ -84,6 +118,7 @@ function updateProps(dt, pxCenter, pyCenter) {
       orb.x += (pxCenter - orb.x) * factor;
       orb.y += (pyCenter - orb.y) * factor;
       orb.vx = orb.vy = 0;
+      orb.grounded = false;
     } else stepLoose(orb, 6, 0.4, dt);
     if (attracted && dist < 26) {
       if (orb.type === 'hp') {

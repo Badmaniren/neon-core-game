@@ -105,17 +105,21 @@ const Scene = (() => {
     ctx.strokeStyle='#342335';
     ctx.lineWidth=1;
     for(const chain of WORLD.chains) {
-      if (!onScreen(chain.anchorX)) continue;
+      if (!onScreen(chain.anchorX,144)) continue;
       ctx.fillStyle='#171222';
       if (cam.y < chain.anchorY) ctx.fillRect(chain.anchorX-1, Math.floor(cam.y)-6, 3, chain.anchorY-Math.floor(cam.y)+6);
-      for (let j=0;j<chain.nodes.length;j++) {
+      for (let j=1;j<chain.nodes.length;j++) {
         const n=chain.nodes[j];
-        if(n.y<cam.y-12)continue;
-        const x=round(n.x), y=round(n.y);
+        if (n.y < cam.y-12) continue;
+        const a = chain.nodes[j-1];
+        ctx.save();
+        ctx.translate(round(a.x), round(a.y));
+        if (chain.awake) ctx.rotate(Math.atan2(a.x-n.x, n.y-a.y));
         ctx.fillStyle='#171222';
-        ctx.fillRect(x-1,y,3,13);
-        ctx.strokeRect(x-2.5,y+.5,5,10);
-        ctx.fillStyle='#835057';ctx.fillRect(x+2,y+1,1,6);
+        ctx.fillRect(-1,0,3,13);
+        ctx.strokeRect(-2.5,.5,5,10);
+        ctx.fillStyle='#835057';ctx.fillRect(2,1,1,6);
+        ctx.restore();
       }
     }
     for (const lamp of WORLD.chandeliers) {
@@ -198,6 +202,16 @@ const Scene = (() => {
     for (const b of WORLD.barrels) if(onScreen(b.x)) tile('barrel', b.x,b.y);
   }
 
+  function dropped(w) {
+    const large = w.ownerType === 'warden';
+    ctx.save();
+    ctx.translate(round(w.x), round(w.y));
+    ctx.rotate(w.rot);
+    ctx.scale(.75,.75);
+    tile(large ? 'axe':'cleaver', -38, large ? -31 : -16);
+    ctx.restore();
+  }
+
   function draw(t) {
     lamps(t);
     landmarks(t);
@@ -211,5 +225,5 @@ const Scene = (() => {
       ctx.fillStyle='#fffee5';ctx.fillRect(x-2,y-3,3,3);
     }
   }
-  return { background, draw, onScreen, glow };
+  return { background, draw, dropped, onScreen, glow };
 })();

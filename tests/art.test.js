@@ -45,7 +45,7 @@ test('scenery atlas covers all terrain, fixtures and background layers', () => {
   const tiles = readTable('stone.js', 'STONE');
   const size = imageSize('stone');
   for (const name of ['ledge160','ledge176','ledge192','ledge256','column','floor','portal',
-    'shrine','brazier','post','barrel','rail','arch','edge']) {
+    'shrine','brazier','post','axe','cleaver','barrel','rail','arch','edge']) {
     checkRect(name, size, tiles[name]);
   }
   assert.equal(tiles.column[2], 48);

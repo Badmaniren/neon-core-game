@@ -160,15 +160,20 @@ function executeWeaponImpact() {
 
   let hitAnything = false;
 
-  // 1. Звон цепей от удара клинком
-  WORLD.chains.forEach(ch => {
-    ch.nodes.forEach(n => {
-      if (Math.hypot(n.x - pxCenter, n.y - pyCenter) < reach + 15) {
-        n.vx += player.facing * 260;
-        sfx.chainClink();
-      }
-    });
-  });
+  for (const chain of WORLD.chains) {
+    let touched = false;
+    for (let i=1; i<chain.nodes.length; i++) {
+      const n = chain.nodes[i];
+      if (n.x < hitX || n.x > hitX + hitW || n.y < hitY - 6 || n.y > hitY + hitH ||
+          !hasLineOfSight(pxCenter, pyCenter, n.x, n.y)) continue;
+      n.vx = player.facing * 250;
+      touched = true;
+    }
+    if (touched) {
+      chain.awake = true;
+      sfx.chainClink();
+    }
+  }
 
   // 2. Перерубание цепей люстр
   WORLD.chandeliers.forEach(c => {
@@ -226,7 +231,7 @@ function executeWeaponImpact() {
             x: exCenter, y: e.y + e.h - 10,
             vx: player.facing * 260, vy: -190,
             rot: 0, vrot: 12,
-            kind: 'leg', color: '#ede0c8'
+            kind: 'leg', enemyType: e.type
           });
         }
         // Выбивание оружия из рук врага!
@@ -312,6 +317,11 @@ function applyAnatomyDamage(e, dmg, knockVx, isCrit, weaponKind) {
 function finishEnemy(e, knockVx, weaponKind) {
   if (e.deathHandled) return;
   e.deathHandled = true;
+  if (e.weapon) {
+    const index = WORLD.droppedWeapons.indexOf(e.weapon);
+    if (index >= 0) WORLD.droppedWeapons.splice(index, 1);
+    e.weapon = null;
+  }
   e.hp = 0;
   const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
   const dir = Math.sign(knockVx) || player.facing;

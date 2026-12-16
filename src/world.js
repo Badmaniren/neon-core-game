@@ -129,9 +129,9 @@ window.hasLineOfSight = function(x1, y1, x2, y2) {
 function createHangingChain(anchorX, anchorY, links = 9) {
   const nodes = [];
   for (let i = 0; i < links; i++) {
-    nodes.push({ x: anchorX, y: anchorY + i * 12, vx: 0 });
+    nodes.push({ x: anchorX, y: anchorY + i * 12, vx: 0, vy: 0 });
   }
-  WORLD.chains.push({ anchorX, anchorY, nodes });
+  WORLD.chains.push({ anchorX, anchorY, nodes, awake: false });
 }
 
 window.generateRoom = function(num, player, random = Math.random) {

@@ -10,16 +10,7 @@ function render() {
   ctx.fillStyle = '#761d31';
   for (const b of WORLD.bloodStains) ctx.fillRect(Math.round(b.x),b.y-2,Math.round(b.w),3);
   for (const c of WORLD.corpses) if (Scene.onScreen(c.x)) Actors.debris(c);
-  for (const w of WORLD.droppedWeapons) {
-    if (!Scene.onScreen(w.x)) continue;
-    ctx.save();
-    ctx.translate(w.x, w.y);
-    ctx.rotate(w.rot);
-    ctx.fillStyle = '#c4a46c'; ctx.fillRect(-12, -2, 7, 4);
-    ctx.fillStyle = '#aeb8d1'; ctx.fillRect(-5, -3, 20, 5);
-    ctx.fillStyle = '#ffe9bf'; ctx.fillRect(-5,-5,2,10);
-    ctx.restore();
-  }
+  for (const w of WORLD.droppedWeapons) if (Scene.onScreen(w.x)) Scene.dropped(w);
   for (const e of WORLD.enemies) if (e.hp > 0 && Scene.onScreen(e.x,135)) Actors.enemy(e);
   Actors.knight(player);
   drawEffects(t);
