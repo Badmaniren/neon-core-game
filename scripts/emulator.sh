@@ -39,6 +39,9 @@ adb shell settings put system screen_off_timeout 180000
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
+# The first immersive app on a new AVD gets Android's "Viewing full
+# screen" tutorial over the WebView. Acknowledge it on this AVD only.
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell wm size 480x1000
 adb shell wm density 210
 adb shell getprop ro.build.version.release
