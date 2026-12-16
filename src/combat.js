@@ -149,19 +149,21 @@ function executeWeaponImpact() {
 
   // 2. Перерубание цепей люстр
   WORLD.chandeliers.forEach(c => {
-    if (c.state === 'hanging' && Math.abs(c.x - (pxCenter + player.facing * 32)) < 58 && pyCenter < c.y + 52) {
+    if (c.state === 'hanging' && c.x >= hitX && c.x <= hitX + reach && hitY < c.y + 12 &&
+        hasLineOfSight(pxCenter, pyCenter, c.x, Math.min(pyCenter, c.y))) {
       c.state = 'falling'; c.vy = 60;
       hitAnything = true;
       sfx.parryClang();
       spawnParticles(c.x, c.y - 20, '#ffbe42', 14, 220);
-      addFloatText(c.x, c.y - 25, 'ЦЕПЬ ПЕРЕРУБЛЕНА!', '#ffbe42', true);
+      addFloatText(c.x, c.y - 25, 'Цепь рассечена', '#ffbe42', true);
     }
   });
 
   // 3. Разрушение бочек
   for (let i = WORLD.barrels.length - 1; i >= 0; i--) {
     const b = WORLD.barrels[i];
-    if (rectOverlap(hitX, hitY, hitW, hitH, b.x, b.y, b.w, b.h)) {
+    if (rectOverlap(hitX, hitY, hitW, hitH, b.x, b.y, b.w, b.h) &&
+        hasLineOfSight(pxCenter, pyCenter, b.x + b.w / 2, b.y + b.h / 2)) {
       hitAnything = true;
       breakBarrel(i);
     }
@@ -192,10 +194,10 @@ function executeWeaponImpact() {
         applyAnatomyDamage(e, dmg, player.facing * knockForce, isCrit, 'hammer');
 
         // Перелом ноги (враг падает и ползёт!)
-        if (!e.legBroken && e.type !== 'wraith' && e.type !== 'boss' && (isFinisher || e.hp < e.maxHp * 0.6)) {
+        if (e.hp > 0 && !e.legBroken && e.type !== 'wraith' && e.type !== 'boss' && (isFinisher || e.hp < e.maxHp * 0.6)) {
           e.legBroken = true;
           sfx.boneSnap();
-          addFloatText(exCenter, e.y - 22, 'ПЕРЕЛОМ НОГИ!', '#ff9d2e', true);
+          addFloatText(exCenter, e.y - 22, 'Перелом', '#ff9d2e', true);
           // Оторванная голень отлетает в сторону
           WORLD.corpses.push({
             x: exCenter, y: e.y + e.h - 10,
@@ -205,29 +207,30 @@ function executeWeaponImpact() {
           });
         }
         // Выбивание оружия из рук врага!
-        if (!e.disarmed && e.type !== 'wraith' && e.type !== 'boss' && Math.random() < 0.55) {
+        if (e.hp > 0 && !e.disarmed && e.type !== 'wraith' && e.type !== 'boss' && Math.random() < 0.55) {
           e.disarmed = true;
           sfx.parryClang();
-          addFloatText(exCenter, e.y - 36, 'ОРУЖИЕ ВЫБИТО!', '#ffd269', false);
-          WORLD.droppedWeapons.push({
+          addFloatText(exCenter, e.y - 36, 'Обезоружен', '#ffd269', false);
+          e.weapon = {
             x: exCenter, y: eyCenter,
             vx: player.facing * (180 + Math.random() * 140),
             vy: -260,
             rot: 0,
             ownerType: e.type
-          });
+          };
+          WORLD.droppedWeapons.push(e.weapon);
         }
       } else if (isDaggers) {
         // КИНЖАЛЫ: Вспарывают живот, выпускают кишки и вешают кровотечение!
         applyAnatomyDamage(e, dmg, player.facing * 140, isCrit, 'daggers');
         e.bleedTimer = 3.5;
-        if (!e.gutsSpilled && e.type !== 'wraith' && (isCrit || e.hp < e.maxHp * 0.55)) {
+        if (e.hp > 0 && !e.gutsSpilled && e.type !== 'wraith' && (isCrit || e.hp < e.maxHp * 0.55)) {
           spillEnemyGuts(e);
         }
       } else {
         // МЕЧ (КЛЕЙМОР): Рассекает плоть, вспарывает живот и РАЗРУБАЕТ ПОПОЛАМ при добивании!
         applyAnatomyDamage(e, dmg, player.facing * (isFinisher ? 340 : 210), isCrit, 'greatsword');
-        if (!e.gutsSpilled && e.type !== 'wraith' && player.comboStep === 1 && e.hp < e.maxHp * 0.5) {
+        if (e.hp > 0 && !e.gutsSpilled && e.type !== 'wraith' && player.comboStep === 1 && e.hp < e.maxHp * 0.5) {
           spillEnemyGuts(e);
         }
       }
@@ -250,7 +253,7 @@ function executeWeaponImpact() {
     player.atkCdMax = 0.72;
     cam.shake = 5;
     spawnParticles(pxCenter, player.y + player.h, '#9296a0', 9, 150, 300);
-    addFloatText(pxCenter, player.y - 18, 'ПЕРЕВЕС ОРУЖИЯ!', '#ffae38', false);
+    addFloatText(pxCenter, player.y - 18, 'Потеря равновесия', '#ffae38', false);
   }
 }
 
@@ -261,12 +264,13 @@ function spillEnemyGuts(e) {
     e.gutNodes.push({ x: e.x + e.w / 2, y: e.y + e.h * 0.55 + i * 5, vx: (Math.random() - 0.5) * 90 });
   }
   spawnParticles(e.x + e.w / 2, e.y + e.h * 0.55, '#d46a7e', 14, 210);
-  addFloatText(e.x + e.w / 2, e.y - 20, 'ВСПОРОТ ЖИВОТ!', '#e03448', true);
+  addFloatText(e.x + e.w / 2, e.y - 20, 'Кровотечение', '#e03448', true);
 }
 
 function applyAnatomyDamage(e, dmg, knockVx, isCrit, weaponKind) {
   if (e.hp <= 0) return;
   e.hp -= dmg;
+  e.alert = true;
   e.vx = e.type === 'boss' ? knockVx * 0.35 : knockVx;
   e.vy = weaponKind === 'hammer' ? -220 : (e.type === 'boss' ? -50 : -125);
   e.flashTimer = 0.11;
@@ -296,7 +300,6 @@ function finishEnemy(e, knockVx, weaponKind) {
 
   if (weaponKind === 'greatsword' || weaponKind === 'daggers') {
     // МЕЧ / КИНЖАЛЫ -> РАЗРУБАНИЕ ТЕЛА ПОПОЛАМ (Верхняя половина и таз с ногами разлетаются!)
-    addFloatText(cx, e.y - 24, 'РАЗРУБЛЕН ПОПОЛАМ!', '#ff2a4b', true);
     WORLD.corpses.push({
       x: cx, y: e.y + 16,
       vx: dir * (240 + Math.random() * 120), vy: -290,
@@ -312,7 +315,6 @@ function finishEnemy(e, knockVx, weaponKind) {
   } else if (weaponKind === 'hammer') {
     // МОЛОТ -> РАЗМОЗЖЕНИЕ В КАШУ ИЗ КОСТЕЙ И ОСКОЛКОВ БРОНИ!
     sfx.boneSnap();
-    addFloatText(cx, e.y - 24, 'РАЗМОЗЖЁН!', '#ff9d2e', true);
     spawnParticles(cx, cy, '#ede0c8', 20, 380);
     spawnParticles(cx, cy, '#d46a7e', 18, 320);
     WORLD.corpses.push({
@@ -323,10 +325,13 @@ function finishEnemy(e, knockVx, weaponKind) {
     });
   }
 
-  player.souls += e.type === 'boss' ? 120 : (e.type === 'warden' ? 25 : 12);
-  if (player.vampOnKill > 0) {
-    player.hp = Math.min(player.maxHp, player.hp + player.vampOnKill);
-    addFloatText(player.x, player.y - 12, `+${player.vampOnKill} HP`, '#68e09c');
+  const reward = e.type === 'boss' ? 120 : (e.type === 'warden' ? 25 : 12);
+  player.souls += reward;
+  addFloatText(cx, e.y - 20, `+${reward} пепла`, '#f6ce84');
+  const heal = Math.min(player.maxHp - player.hp, player.vampOnKill);
+  if (heal > 0) {
+    player.hp += heal;
+    addFloatText(player.x, player.y - 12, `+${heal}`, '#83dfa9');
   }
 }
 
@@ -350,7 +355,7 @@ function triggerChainLightning(sourceEnemy, boltDmg) {
   WORLD.enemies.forEach(other => {
     if (other !== sourceEnemy && other.hp > 0) {
       const ox = other.x + other.w / 2, oy = other.y + other.h / 2;
-      if (Math.hypot(ox - sx, oy - sy) < 260) {
+      if (Math.hypot(ox - sx, oy - sy) < 260 && hasLineOfSight(sx, sy, ox, oy)) {
         spawnLightningBolt(sx, sy, ox, oy);
         applyAnatomyDamage(other, boltDmg, Math.sign(ox - sx) * 180, false, 'greatsword');
       }
@@ -360,21 +365,20 @@ function triggerChainLightning(sourceEnemy, boltDmg) {
 
 function hurtPlayer(dmg, knockVx, knockdown = false) {
   if (player.invuln > 0 || player.hp <= 0) return;
-  player.hp -= dmg;
+  player.hp = Math.max(0, player.hp - dmg);
   interruptAction();
   input.jumpBuffer = 0;
   player.invuln = 0.7;
   player.vx = knockVx;
   player.vy = knockdown ? -310 : -200;
   player.ledgeGrab = null;
-  player.variableJump = player.climbing = false;
   player.grounded = false;
   player.coyoteTimer = 0;
   player.grabCooldown = 0.35;
   if (knockdown) {
     player.knockdown = true;
     player.knockdownTimer = 0.65;
-    addFloatText(player.x + player.w / 2, player.y - 24, 'СБИТ С НОГ! [ЖМИ РЫВОК]', '#ffbe42', true);
+    addFloatText(player.x + player.w / 2, player.y - 24, 'Перекат • Рывок', '#ffbe42', true);
   }
   cam.shake = 13;
   sfx.goreHit(true);

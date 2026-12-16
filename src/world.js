@@ -131,12 +131,54 @@ class AudioEngine {
 window.sfx = new AudioEngine();
 
 window.RELIC_POOL = [
-  { id: 'daggers', name: '⚔️ Клинки Ворона', desc: 'ПАРНЫЕ КИНЖАЛЫ: Сверхбыстрые порезы двумя руками, вскрывают живот (кишки и кровотечение), 0 потери баланса.', apply: (p) => { p.weaponType = 'daggers'; p.atkSpeedMult *= 0.62; p.critChance += 0.15; p.swordColor = '#a8e6ff'; } },
-  { id: 'hammer', name: '🔨 Молот Титана', desc: 'ДВУРУЧНЫЙ МОЛОТ: Дробит кости ног (враги ползают без ног!), выбивает оружие из рук и швыряет тела через зал.', apply: (p) => { p.weaponType = 'hammer'; p.dmg = Math.round(p.dmg * 1.5); p.rangeBonus += 22; p.atkSpeedMult *= 1.18; p.swordColor = '#ff9d2e'; } },
-  { id: 'cleaver', name: '🗡️ Палаческий Клеймор', desc: 'МЕЧ ПАЛАЧА: Разрубает врагов ПОПОЛАМ при добивании и отсекает головы. Длина лезвия +18px.', apply: (p) => { p.weaponType = 'greatsword'; p.dmg = Math.round(p.dmg * 1.3); p.rangeBonus += 18; p.swordColor = '#f5efe6'; } },
-  { id: 'shock', name: '⚡ Грозовой пепел', desc: 'Каждый 3-й удар и Парирование бьют ветвящейся Цепной Молнией.', apply: (p) => { p.chainLightning = true; p.swordColor = '#00f3ff'; } },
-  { id: 'vamp', name: '🩸 Окровавленный клык', desc: 'Вампиризм: +8 HP за каждого расчленённого или убитого врага.', apply: (p) => { p.vampOnKill += 8; p.swordColor = '#ff2a4b'; } },
-  { id: 'poise', name: '🛡️ Корни Скалы', desc: 'Железный баланс: ты не спотыкаешься при промахе тяжёлым оружием +35 Max HP.', apply: (p) => { p.noOverswing = true; p.maxHp += 35; p.hp = Math.min(p.maxHp, p.hp + 35); } }
+  {
+    id: 'daggers', name: 'Клинки Ворона',
+    desc: 'Кинжалы ускоряют удары и вызывают кровотечение. Шанс критического удара растёт на 15 п. п.',
+    available: p => p.weaponType !== 'daggers' || p.critChance < 1,
+    apply(p) {
+      p.weaponType = 'daggers';
+      p.atkSpeedMult = Math.max(0.56, p.atkSpeedMult * 0.62);
+      p.critChance = Math.min(1, p.critChance + 0.15);
+      p.swordColor = '#a8e6ff';
+    }
+  },
+  {
+    id: 'hammer', name: 'Молот Титана',
+    desc: 'Тяжёлые удары наносят на 50% больше урона, дробят кости и могут обезоружить врага.',
+    apply(p) {
+      p.weaponType = 'hammer';
+      p.dmg = Math.round(p.dmg * 1.5);
+      p.rangeBonus = Math.min(44, p.rangeBonus + 22);
+      p.atkSpeedMult = Math.min(1.35, p.atkSpeedMult * 1.18);
+      p.swordColor = '#ff9d2e';
+    }
+  },
+  {
+    id: 'cleaver', name: 'Клеймор палача',
+    desc: 'Длинный меч увеличивает урон на 30% и позволяет задеть несколько целей одним взмахом.',
+    apply(p) {
+      p.weaponType = 'greatsword';
+      p.dmg = Math.round(p.dmg * 1.3);
+      p.rangeBonus = Math.min(44, p.rangeBonus + 18);
+      p.swordColor = '#f5efe6';
+    }
+  },
+  {
+    id: 'shock', name: 'Грозовой пепел',
+    desc: 'Парирование и третий удар серии поражают ближайших врагов цепной молнией.',
+    available: p => !p.chainLightning,
+    apply(p) { p.chainLightning = true; p.swordColor = '#91dfed'; }
+  },
+  {
+    id: 'vamp', name: 'Кровавый клык',
+    desc: 'Каждый поверженный враг восстанавливает 8 единиц здоровья.',
+    apply(p) { p.vampOnKill += 8; p.swordColor = '#ff5065'; }
+  },
+  {
+    id: 'poise', name: 'Корни скалы',
+    desc: 'Максимум здоровья растёт на 35. Промах тяжёлым ударом больше не выводит из равновесия.',
+    apply(p) { p.noOverswing = true; p.maxHp += 35; p.hp += 35; }
+  }
 ];
 
 window.WORLD = {
@@ -163,7 +205,8 @@ window.WORLD = {
 };
 
 window.spawnParticles = function(x, y, color, count = 12, speed = 220, gravity = 540) {
-  for (let i = 0; i < count; i++) {
+  const available = Math.min(count, 340 - WORLD.particles.length);
+  for (let i = 0; i < available; i++) {
     const ang = Math.random() * Math.PI * 2;
     const spd = (0.3 + Math.random() * 0.85) * speed;
     WORLD.particles.push({
@@ -179,7 +222,13 @@ window.spawnParticles = function(x, y, color, count = 12, speed = 220, gravity =
 };
 
 window.addFloatText = function(x, y, text, color = '#f5efe6', big = false) {
-  WORLD.floatTexts.push({ x, y, text, color, big, vy: -80, life: 0.9 });
+  if (WORLD.floatTexts.length >= 28) WORLD.floatTexts.shift();
+  // Stack messages from the same impact instead of drawing one over another.
+  for (let i = WORLD.floatTexts.length - 1; i >= 0; i--) {
+    const other = WORLD.floatTexts[i];
+    if (Math.abs(other.x - x) < 52 && Math.abs(other.y - y) < 15) y = other.y - 16;
+  }
+  WORLD.floatTexts.push({ x, y, text, color, big, vy: -55, life: 0.9 });
 };
 
 window.spawnLightningBolt = function(x1, y1, x2, y2) {
@@ -193,6 +242,7 @@ window.spawnLightningBolt = function(x1, y1, x2, y2) {
     });
   }
   points.push({ x: x2, y: y2 });
+  if (WORLD.lightningBolts.length >= 24) WORLD.lightningBolts.shift();
   WORLD.lightningBolts.push({ points, life: 0.24, maxLife: 0.24 });
   sfx.thunder();
 };
@@ -329,7 +379,9 @@ function createEnemyObj(type, x, groundY, level, customHp = null) {
 
   return {
     type,
-    x, y: groundY - h - 2, w, h,
+    x, y: groundY - h, w, h,
+    restY: groundY - h - 12,
+    grounded: !isWraith, alert: false, connected: false, weapon: null,
     vx: 0, vy: 0,
     hp: maxHp, maxHp,
     dmg: Math.round((isBoss ? 32 : (isWarden ? 24 : 15)) * (1 + (level - 1) * 0.18)),

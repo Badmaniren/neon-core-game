@@ -81,6 +81,7 @@ const newPlayerState = () => ({
 
 const player = { ...newRun(), ...newPlayerState() };
 let pendingRoom = null;
+let interaction = null;
 
 window.resetScarf = function() {
   for (let i = 0; i < player.scarf.length; i++) {
@@ -113,7 +114,11 @@ function openRelicModal() {
   Controls.clear();
   pausedForModal = true;
   cardsContainer.innerHTML = '';
-  const shuffled = [...RELIC_POOL].sort(() => Math.random() - 0.5).slice(0, 3);
+  const pool = RELIC_POOL.filter(rel => !rel.available || rel.available(player));
+  const shuffled = [];
+  while (shuffled.length < 3 && pool.length) {
+    shuffled.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  }
   shuffled.forEach(rel => {
     const card = document.createElement('button');
     card.className = 'relic-card';
@@ -210,7 +215,7 @@ function update(dt) {
         sfx.step();
         spawnParticles(player.x + player.w / 2, player.y + player.h, '#baa483', 6, 95, 260);
       }
-      if (dir && player.skidTimer <= 0) player.facing = dir;
+      if (dir && player.skidTimer <= 0 && !player.isWallFlipping) player.facing = dir;
       const accel = player.grounded ? (reversing ? 2450 : dir ? 1550 : 2050) : (dir ? 930 : 300);
       player.vx = Physics.approach(player.vx, player.moveSpeed * input.x, accel * dt);
     }
@@ -224,17 +229,6 @@ function update(dt) {
   } else {
     const targetLean = (Math.abs(player.vx) / player.moveSpeed) * 0.22;
     player.torsoLean += (targetLean - player.torsoLean) * Math.min(1, dt * 14);
-  }
-
-  // Фаза шага бедер и коленей
-  if (player.grounded && Math.abs(player.vx) > 20 && player.skidTimer <= 0) {
-    player.stepPhase += Math.abs(player.vx) * dt * 0.052;
-    const curSign = Math.sin(player.stepPhase) >= 0 ? 1 : -1;
-    if (curSign !== player.lastStepSign) {
-      player.lastStepSign = curSign;
-      sfx.step();
-      spawnParticles(player.x + player.w / 2, player.y + player.h, '#5c6478', 2, 55, 180);
-    }
   }
 
   // 5. Гравитация и Wall-Slide
@@ -281,6 +275,7 @@ function update(dt) {
   }
 
   const wasGrounded = player.grounded;
+  const oldX = player.x;
   player.wallDir = Physics.moveX(player, player.vx * dt, WORLD.platforms);
   if (player.wallDir) {
     if (!player.climbing) player.vx = 0;
@@ -311,6 +306,17 @@ function update(dt) {
       player.isWallFlipping = false;
       player.flipAngle = 0;
       sfx.step();
+    }
+  }
+
+  // Drive footsteps from distance travelled, not acceleration into a wall.
+  if (player.grounded && player.dashTimer <= 0 && player.skidTimer <= 0 && Math.abs(player.vx) > 20) {
+    player.stepPhase += Math.abs(player.x - oldX) * 0.063;
+    const curSign = Math.sin(player.stepPhase) >= 0 ? 1 : -1;
+    if (curSign !== player.lastStepSign) {
+      player.lastStepSign = curSign;
+      sfx.step();
+      spawnParticles(player.x + player.w / 2, player.y + player.h, '#5c6478', 2, 55, 180);
     }
   }
 
@@ -364,240 +370,17 @@ function updateWorldEntities(dt) {
     leadX = node.x; leadY = node.y;
   });
 
-  // 1. Цепи
-  WORLD.chains.forEach(ch => {
-    ch.nodes.forEach((n, idx) => {
-      if (idx === 0) { n.x = ch.anchorX; n.y = ch.anchorY; return; }
-      if (Math.abs(n.x - pxCenter) < 24 && Math.abs(n.y - pyCenter) < 34 && Math.abs(player.vx) > 60) {
-        n.vx += player.vx * 0.35;
-      }
-      const prev = ch.nodes[idx - 1];
-      const force = (prev.x - n.x) * 38;
-      n.vx = (n.vx + force * dt) * Math.pow(0.08, dt);
-      n.x += n.vx * dt;
-      n.y = ch.anchorY + idx * 12;
-    });
-  });
+  updateProps(dt, pxCenter, pyCenter);
+  if (pendingRoom !== null) return;
+  updateEnemies(dt, pxCenter, pyCenter);
+  if (pendingRoom !== null) return;
 
-  // 2. Люстры
-  WORLD.chandeliers.forEach(c => {
-    if (c.state === 'falling') {
-      c.vy += GRAVITY * 1.15 * dt;
-      c.y += c.vy * dt;
-      if (c.y >= WORLD.FLOOR_Y - 12) {
-        c.y = WORLD.FLOOR_Y - 12;
-        c.state = 'crashed';
-        cam.shake = 15;
-        sfx.goreHit(true); sfx.thunder();
-        spawnParticles(c.x, c.y, '#ffae38', 36, 380);
-        WORLD.enemies.forEach(e => {
-          if (Math.abs((e.x + e.w / 2) - c.x) < 135) {
-            applyAnatomyDamage(e, 190, Math.sign((e.x + e.w / 2) - c.x) * 420, true, 'hammer');
-          }
-        });
-      }
-    }
-  });
+  // Алтарь и врата
+  const nearShrine = WORLD.shrine && !WORLD.shrine.used && Math.hypot(pxCenter - WORLD.shrine.x, (player.y + player.h) - WORLD.shrine.y) < 75;
+  const nearPortal = WORLD.portal && WORLD.enemies.length === 0 && Math.hypot(pxCenter - WORLD.portal.x, (player.y + player.h) - WORLD.portal.y) < 85;
 
-  // 3. Физика отрубленных половин тел, черепов и ног (Corpse Ragdoll)
-  WORLD.corpses.forEach(c => {
-    c.vy += GRAVITY * 0.9 * dt;
-    c.x += c.vx * dt;
-    c.y += c.vy * dt;
-    c.rot += c.vrot * dt;
-    if (c.y >= WORLD.FLOOR_Y - 8) {
-      c.y = WORLD.FLOOR_Y - 8;
-      c.vy *= -0.35;
-      c.vx *= 0.78;
-      c.vrot *= 0.7;
-    }
-  });
-
-  // 4. Физика выбитого оружия врагов
-  WORLD.droppedWeapons.forEach(dw => {
-    dw.vy += GRAVITY * 0.9 * dt;
-    dw.x += dw.vx * dt;
-    dw.y += dw.vy * dt;
-    if (dw.y >= WORLD.FLOOR_Y - 5) {
-      dw.y = WORLD.FLOOR_Y - 5;
-      dw.vy = 0; dw.vx *= 0.7;
-    } else {
-      dw.rot += dt * 14;
-    }
-  });
-
-  // 5. Лут
-  for (let i = WORLD.lootOrbs.length - 1; i >= 0; i--) {
-    const orb = WORLD.lootOrbs[i];
-    orb.vy += GRAVITY * 0.8 * dt;
-    orb.x += orb.vx * dt; orb.y += orb.vy * dt;
-    if (orb.y > WORLD.FLOOR_Y - 8) { orb.y = WORLD.FLOOR_Y - 8; orb.vy *= -0.45; orb.vx *= 0.8; }
-    const dist = Math.hypot(pxCenter - orb.x, pyCenter - orb.y);
-    if (dist < 110) { orb.x += (pxCenter - orb.x) * dt * 9; orb.y += (pyCenter - orb.y) * dt * 9; }
-    if (dist < 26) {
-      if (orb.type === 'hp') {
-        player.hp = Math.min(player.maxHp, player.hp + orb.val);
-        addFloatText(player.x, player.y - 14, `+${orb.val} HP`, '#68e09c', true);
-      } else {
-        player.souls += orb.val;
-        addFloatText(player.x, player.y - 14, `+${orb.val} ПЕПЕЛ`, '#f2d899');
-      }
-      sfx.jump();
-      WORLD.lootOrbs.splice(i, 1);
-    }
-  }
-
-  // 6. Ударные волны Босса
-  for (let i = WORLD.shockwaves.length - 1; i >= 0; i--) {
-    const sw = WORLD.shockwaves[i];
-    sw.x += sw.vx * dt; sw.life -= dt;
-    spawnParticles(sw.x, WORLD.FLOOR_Y - 4, '#ffae38', 1, 60, 200);
-    if (Math.abs(sw.x - pxCenter) < 22 && player.y + player.h >= WORLD.FLOOR_Y - 14) {
-      hurtPlayer(20, Math.sign(sw.vx) * 320, true);
-      if (pendingRoom !== null) return;
-      sw.life = 0;
-    }
-    if (sw.life <= 0) WORLD.shockwaves.splice(i, 1);
-  }
-
-  // 7. ИИ Врагов (с учётом сломанных ног, кровотечения и поиска выбитого оружия!)
-  for (let i = WORLD.enemies.length - 1; i >= 0; i--) {
-    const e = WORLD.enemies[i];
-    if (e.hp <= 0) continue;
-    if (e.flashTimer > 0) e.flashTimer -= dt;
-    if (e.atkCooldown > 0) e.atkCooldown -= dt;
-
-    // Кровотечение от кинжалов и вспоротого живота
-    if (e.bleedTimer > 0 || e.gutsSpilled) {
-      e.bleedTimer -= dt;
-      if (Math.random() < 0.15) {
-        spawnParticles(e.x + e.w / 2, e.y + e.h * 0.6, '#e03448', 1, 40, 300);
-        if (e.gutsSpilled) {
-          e.hp -= dt * 3.5;
-          if (e.hp <= 0) {
-            finishEnemy(e, 0, 'daggers');
-            continue;
-          }
-        }
-      }
-    }
-
-    // Физика выпавших петель кишок врага
-    if (e.gutsSpilled) {
-      let gx = e.x + e.w / 2, gy = e.y + e.h * 0.52;
-      e.gutNodes.forEach((gn, idx) => {
-        gn.x += (gx - gn.x) * Math.min(1, dt * (18 - idx * 2));
-        gn.y = Math.min(WORLD.FLOOR_Y - 3, gy + (idx + 1) * 6);
-        gx = gn.x; gy = gn.y;
-      });
-    }
-
-    const exCenter = e.x + e.w / 2, eyCenter = e.y + e.h / 2;
-    const dx = pxCenter - exCenter, dy = pyCenter - eyCenter;
-    const dist = Math.hypot(dx, dy);
-    const canSee = hasLineOfSight(exCenter, eyCenter, pxCenter, pyCenter);
-
-    if (e.state === 'stunned' || e.state === 'stagger') {
-      e.timer -= dt;
-      e.vx *= Math.pow(0.01, dt);
-      if (e.timer <= 0) e.state = 'chase';
-    } else if (e.disarmed && WORLD.droppedWeapons.length > 0) {
-      // ЕСЛИ ОРУЖИЕ ВЫБИТО -> ВРАГ ПЫТАЕТСЯ ДОПОЛЗТИ/ДОБЕЖАТЬ ДО СВОЕГО КЛИНКА НА ПОЛУ!
-      const dw = WORLD.droppedWeapons[0];
-      const toWep = dw.x - exCenter;
-      e.facing = toWep >= 0 ? 1 : -1;
-      const spd = e.legBroken ? 48 : 130;
-      e.vx += (e.facing * spd - e.vx) * dt * 6;
-      e.stepPhase += Math.abs(e.vx) * dt * 0.06;
-      if (Math.abs(toWep) < 26 && Math.abs(e.y + e.h - dw.y) < 35) {
-        e.disarmed = false;
-        WORLD.droppedWeapons.splice(0, 1);
-        addFloatText(exCenter, e.y - 16, 'ПОДНЯЛ ОРУЖИЕ!', '#ffbe42');
-      }
-    } else if (e.legBroken && e.disarmed) {
-      // Без ноги и без оружия — в ужасе отползает на руках от рыцаря!
-      e.facing = dx >= 0 ? -1 : 1;
-      e.vx += (e.facing * 45 - e.vx) * dt * 5;
-      e.stepPhase += Math.abs(e.vx) * dt * 0.08;
-    } else if (e.state === 'windup') {
-      e.vx *= 0.82;
-      e.timer -= dt;
-      if (e.timer <= 0) {
-        e.state = 'strike';
-        e.timer = 0.20;
-        e.vx = e.facing * (e.legBroken ? 120 : (e.type === 'boss' ? 460 : (e.type === 'warden' ? 330 : 390)));
-
-        if (e.type === 'boss') {
-          cam.shake = 14; sfx.thunder();
-          WORLD.shockwaves.push({ x: exCenter, vx: -360, life: 1.1 });
-          WORLD.shockwaves.push({ x: exCenter, vx: 360, life: 1.1 });
-        }
-
-        const hitRange = e.type === 'boss' ? 92 : (e.type === 'warden' ? 76 : 62);
-        if (Math.abs(dx) < hitRange && Math.abs(dy) < 62 && canSee) {
-          if (player.parryWindow > 0) {
-            sfx.parryClang();
-            hitstopTimer = 0.095; cam.shake = 13;
-            e.state = 'stunned';
-            e.timer = e.type === 'boss' ? 1.5 : 2.3;
-            e.vx = -e.facing * 260;
-            spawnParticles(pxCenter + player.facing * 14, pyCenter, '#6ab0e8', 24, 340);
-            addFloatText(exCenter, e.y - 16, 'ПАРИРОВАНИЕ!', '#6ab0e8', true);
-            if (player.chainLightning) triggerChainLightning(e, Math.round(player.dmg * 0.85));
-          } else {
-            const causesKnockdown = (e.type === 'warden' || e.type === 'boss' || player.offBalanceTimer > 0);
-            hurtPlayer(e.dmg, e.facing * (causesKnockdown ? 380 : 250), causesKnockdown);
-            if (pendingRoom !== null) return;
-          }
-        }
-      }
-    } else if (e.state === 'strike') {
-      e.timer -= dt;
-      if (e.timer <= 0) {
-        e.state = 'chase';
-        e.atkCooldown = e.type === 'boss' ? 1.1 : (e.type === 'warden' ? 1.25 : 0.85);
-      }
-    } else {
-      if (dist < 480 && (canSee || e.type === 'wraith')) {
-        e.facing = dx >= 0 ? 1 : -1;
-        let spd = e.type === 'boss' ? 145 : (e.type === 'warden' ? 105 : (e.type === 'wraith' ? 190 : 155));
-        if (e.legBroken) spd = 46; // Со сломанной ногой медленно ползёт!
-        if (Math.abs(dx) > (e.type === 'boss' ? 66 : 46)) {
-          e.vx += (e.facing * spd - e.vx) * dt * 8;
-          e.stepPhase += Math.abs(e.vx) * dt * 0.055;
-        } else if (!e.disarmed && e.atkCooldown <= 0 && Math.abs(dy) < 65 && canSee) {
-          e.state = 'windup';
-          e.atkDuration = e.type === 'boss' ? 0.58 : (e.type === 'warden' ? 0.52 : 0.40);
-          e.timer = e.atkDuration;
-        }
-      } else {
-        e.vx *= 0.88;
-      }
-    }
-
-    if (Physics.moveX(e, e.vx * dt, WORLD.platforms)) e.vx = 0;
-    if (e.type === 'wraith') {
-      const targetY = Math.min(WORLD.FLOOR_Y - e.h - 10, player.y - 6);
-      Physics.moveY(e, (targetY - e.y) * dt * 2.5, WORLD.platforms, true);
-    } else {
-      e.vy = Math.min(800, e.vy + GRAVITY * dt);
-      e.grounded = !!Physics.moveY(e, e.vy * dt, WORLD.platforms);
-    }
-  }
-
-  // Молния при парировании может убить уже обновлённого врага.
-  for (let i = WORLD.enemies.length - 1; i >= 0; i--) {
-    if (WORLD.enemies[i].hp <= 0) WORLD.enemies.splice(i, 1);
-  }
-
-  // 8. Алтарь и Врата
-  const useBtn = document.getElementById('btn-use');
-  const nearShrine = WORLD.shrine && !WORLD.shrine.used && Math.hypot(player.x - WORLD.shrine.x, (player.y + player.h) - WORLD.shrine.y) < 75;
-  const nearPortal = WORLD.portal && WORLD.enemies.length === 0 && Math.hypot(player.x - WORLD.portal.x, (player.y + player.h) - WORLD.portal.y) < 85;
-
-  if (nearShrine || nearPortal) {
-    useBtn.style.display = 'flex';
-    useBtn.textContent = nearShrine ? 'ДАР' : 'ВРАТА';
+  interaction = nearShrine ? 'shrine' : nearPortal ? 'portal' : null;
+  if (interaction) {
     if (input.usePressed) {
       input.usePressed = false;
       if (nearShrine) openRelicModal();
@@ -607,30 +390,17 @@ function updateWorldEntities(dt) {
       }
     }
   } else {
-    useBtn.style.display = 'none';
     input.usePressed = false;
   }
 
-  // 9. Частицы и молнии
-  for (let i = WORLD.particles.length - 1; i >= 0; i--) {
-    const pt = WORLD.particles[i];
-    pt.vy += pt.gravity * dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
-    if (pt.life <= 0) WORLD.particles.splice(i, 1);
-  }
-  for (let i = WORLD.lightningBolts.length - 1; i >= 0; i--) {
-    WORLD.lightningBolts[i].life -= dt;
-    if (WORLD.lightningBolts[i].life <= 0) WORLD.lightningBolts.splice(i, 1);
-  }
-  for (let i = WORLD.floatTexts.length - 1; i >= 0; i--) {
-    const ft = WORLD.floatTexts[i];
-    ft.y += ft.vy * dt; ft.life -= dt;
-    if (ft.life <= 0) WORLD.floatTexts.splice(i, 1);
-  }
+  updateEffects(dt);
 
-  // 10. Камера
+  // Камера
   const scale = H / VIEW_H;
   const viewW = W / scale;
-  const targetCamX = Math.max(-60, Math.min(WORLD.roomWidth - viewW + 60, pxCenter + player.facing * 48 - viewW / 2));
+  const look = Math.max(-48, Math.min(48, player.vx * 0.16));
+  const margin = Math.min(115, viewW * 0.18);
+  const targetCamX = Math.max(-margin, Math.min(WORLD.roomWidth - viewW + margin, pxCenter + look - viewW / 2));
   const targetCamY = Math.min(WORLD.FLOOR_Y - VIEW_H + 55, player.y - VIEW_H * 0.54);
   cam.x += (targetCamX - cam.x) * Math.min(1, dt * 8);
   cam.y += (targetCamY - cam.y) * Math.min(1, dt * 7);
@@ -651,15 +421,18 @@ function enterRoom(number) {
   pausedForModal = false;
   relicModal.style.display = 'none';
   cardsContainer.innerHTML = '';
-  document.getElementById('btn-use').style.display = 'none';
+  interaction = null;
   generateRoom(number, player);
-  cam.x = 0;
+  cam.x = -Math.min(115, W / H * VIEW_H * 0.18);
   cam.y = WORLD.FLOOR_Y - VIEW_H + 55;
   cam.shake = 0;
   updateHUD();
 }
 
 function updateHUD() {
+  const useBtn = document.getElementById('btn-use');
+  useBtn.style.display = interaction ? 'flex' : 'none';
+  useBtn.textContent = interaction === 'shrine' ? 'ДАР' : 'ВРАТА';
   const pct = Math.max(0, (player.hp / player.maxHp) * 100);
   document.getElementById('hp-Fill').style.width = `${pct}%`;
   document.getElementById('hp-Lag').style.width = `${pct}%`;

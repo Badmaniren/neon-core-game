@@ -1,0 +1,113 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const game = require('./support/game.cjs');
+
+function duel(type = 'stalker', random = 0) {
+  const g = game(random);
+  const { WORLD: w, player: p } = g;
+  const e = g.createEnemyObj(type, p.x + 40, w.FLOOR_Y, 1);
+  w.enemies.push(e);
+  return { g, w, p, e };
+}
+
+test('escaping behind a committed swing or through a wall avoids damage', () => {
+  const { g, w, p, e } = duel();
+  Object.assign(e, { state: 'windup', timer: 0, facing: -1 });
+  p.x = e.x + 35;
+  for (let i = 0; i < 18; i++) g.update(.01);
+  assert.equal(p.hp, 100);
+  e.x = p.x + 52;
+  Object.assign(e, { state: 'windup', timer: 0, facing: -1 });
+  w.platforms.push({ x: p.x + 35, y: 270, w: 8, h: 165, type: 'wall' });
+  g.update(.01);
+  assert.equal(p.hp, 100);
+  g.executeWeaponImpact();
+  assert.equal(e.hp, e.maxHp);
+});
+
+test('a missed strike can connect on the lunge but only once', () => {
+  const { g, p, e } = duel();
+  Object.assign(e, { x: p.x + 72, state: 'windup', timer: 0, facing: -1 });
+  g.update(.01);
+  assert.equal(p.hp, 100);
+  for (let i = 0; i < 10; i++) {
+    p.invuln = 0;
+    g.update(.01);
+  }
+  assert.equal(p.hp, 100 - e.dmg);
+});
+
+test('boss parry prevents follow-up shockwaves and leaves the boss vulnerable', () => {
+  const { g, w, p, e } = duel('boss');
+  Object.assign(e, { state: 'windup', timer: 0 });
+  g.input.parryPressed = true;
+  for (let i = 0; i < 40; i++) g.update(.01);
+  assert.equal(e.state, 'stunned');
+  assert.equal(p.hp, 100);
+  assert.equal(w.shockwaves.length, 0);
+});
+
+test('a pursuer can climb both tiers, then drop to the player', () => {
+  const { g, w, p, e } = duel();
+  const upper = w.platforms[4];
+  p.x = upper.x + 18;
+  p.y = upper.y - p.h;
+  e.x = p.x - 56;
+  for (let i = 0; i < 210; i++) g.updateEnemy(e, .01, p.x + p.w / 2, p.y + p.h / 2);
+  assert.equal(e.y + e.h, upper.y);
+  p.y = w.FLOOR_Y - p.h;
+  for (let i = 0; i < 180; i++) g.updateEnemy(e, .01, p.x + p.w / 2, p.y + p.h / 2);
+  assert.equal(e.y + e.h, w.FLOOR_Y);
+});
+
+test('disarmed enemies track their own object, dropped objects cannot tunnel through walls', () => {
+  const { g, w, e } = duel();
+  const other = { x: e.x - 50, y: w.FLOOR_Y - 5 };
+  const own = { x: e.x + e.w / 2, y: w.FLOOR_Y - 5 };
+  w.droppedWeapons.push(other, own);
+  Object.assign(e, { disarmed: true, weapon: own });
+  g.updateEnemies(.01, 110, 400);
+  assert.equal(e.disarmed, false);
+  assert.equal(w.droppedWeapons.length, 1);
+  assert.equal(w.droppedWeapons[0], other);
+  const orb = { x: 25, y: w.FLOOR_Y - 50, vx: -1800, vy: 0 };
+  for (let i = 0; i < 150; i++) {
+    g.stepLoose(orb, 6, .3, .02);
+    assert.ok(orb.x >= 6);
+  }
+  assert.equal(orb.vx, 0);
+  assert.equal(orb.y, w.FLOOR_Y - 6);
+});
+
+test('lightning, shockwaves and loot respect solid walls', () => {
+  const { g, w, p, e } = duel('stalker', .5);
+  const wall = w.platforms[3];
+  p.x = wall.x - p.w;
+  e.x = wall.x + wall.w;
+  const other = g.createEnemyObj('stalker', wall.x - 36, w.FLOOR_Y, 1);
+  w.enemies.push(other);
+  g.triggerChainLightning(other, 100);
+  assert.equal(e.hp, e.maxHp);
+  w.shockwaves.push({ x: e.x + 1, vx: -360, life: 1 });
+  w.lootOrbs.push({ x: e.x + 7, y: w.FLOOR_Y - 5, vx: 0, vy: 0, val: 20, type: 'soul' });
+  for (let i = 0; i < 60; i++) g.updateProps(.01, p.x + 16, p.y + 32);
+  assert.equal(p.hp, 100);
+  assert.equal(p.souls, 0);
+  assert.equal(w.shockwaves.length, 0);
+});
+
+test('bleeding is clock-based and temporary debris and particles are bounded', () => {
+  const { g, w, e } = duel('warden', .99);
+  e.bleedTimer = .5;
+  for (let i = 0; i < 60; i++) g.tickWounds(e, .01);
+  assert.ok(Math.abs(e.maxHp - e.hp - 1.75) < 1e-6);
+  g.applyAnatomyDamage(e, 150, -100, false, 'hammer');
+  g.spawnParticles(0, 0, '#fff', 3000);
+  assert.ok(w.particles.length <= 340);
+  assert.ok(w.corpses.length > 0);
+  for (let i = 0; i < 400; i++) {
+    g.updateProps(.02, 0, 0);
+    g.updateEffects(.02);
+  }
+  assert.equal(w.particles.length + w.corpses.length + w.floatTexts.length, 0);
+});
