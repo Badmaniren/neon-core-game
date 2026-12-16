@@ -168,7 +168,9 @@ window.generateRoom = function(num, player, random = Math.random) {
   W.platforms.push({ x: W.roomWidth, y: -420, w: 128, h: 1050, type: 'wall' });
 
   for (let x = 140; x < W.roomWidth - 120; x += 230) {
-    W.torches.push({ x: x + 29, y: fy - 145, flicker: fxRandom() * 10 });
+    if (!isBossRoom || Math.abs(x + 29 - shrineX) > 350) {
+      W.torches.push({ x: x + 29, y: fy - 145, flicker: fxRandom() * 10 });
+    }
     createHangingChain(x + 105, 10, 8 + (x % 4));
   }
 

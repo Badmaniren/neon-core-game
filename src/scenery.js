@@ -40,17 +40,21 @@ const Scene = (() => {
     const horizon = 100-cam.y;
     const center = round(W/2);
     const moon = WORLD.roomIndex % 3 === 2;
-    const sky = images[WORLD.roomIndex%3 === 0 ? 'sky-ember' : moon ? 'sky-moon' : 'sky'];
+    const throne = WORLD.roomIndex % 3 === 0;
+    const sky = images[throne ? 'sky-ember' : moon ? 'sky-moon' : 'sky'];
     const far = moon ? images.hills : images.spires;
     const near = moon ? images.gallery : images.city;
     ctx.fillStyle='#1d1731';
     ctx.fillRect(0,0,W,H);
-    ctx.drawImage(sky, round(center-sky.width/2-travel*.023), round(-80+horizon*.14));
-    repeat(center-far.width/2-travel*.09, far.width, x=>
+    // The throne and eclipse share an axis in the middle of the arena.
+    // Preserve a small parallax gap at the gates without hiding the sun.
+    const offset = throne ? cam.x+center-WORLD.roomWidth/2 : travel;
+    ctx.drawImage(sky, round(center-sky.width/2-offset*(throne ? .23 : .023)), round(-80+horizon*.14));
+    repeat(center-far.width/2-offset*(throne ? .25 : .09), far.width, x=>
       ctx.drawImage(far,x,round(-73+horizon*.22)));
     // Small flock circling between the skylines.
     for (let i=0;i<9;i++){
-      const x=round(center+sin(t*.095+i*.07)*164+i*10-75-travel*.11);
+      const x=round(center+sin(t*.095+i*.07)*164+i*10-75-offset*(throne ? .27 : .11));
       const y=round(128+sin(t*.24+i*1.1)*9+i*2+horizon*.28);
       const wing=round(2.1*sin(i+t*9));
       ctx.fillStyle='#341e39';
@@ -58,14 +62,19 @@ const Scene = (() => {
       ctx.fillRect(x-2,y+wing,2,1);
       ctx.fillRect(x+3,y+wing,2,1);
     }
-    repeat(center-near.width/2-travel*.28, near.width, x=>
+    repeat(center-near.width/2-offset*.28, near.width, x=>
       ctx.drawImage(near,x,round(-76+horizon*.38)));
     const vault=-140+horizon*.72;
     if(vault>0) {
       ctx.fillStyle='#171327';
       ctx.fillRect(0,0,W,Math.ceil(vault));
     }
-    repeat(center-320-travel*.58,640,x=>tile('arch',x,vault));
+    if (throne) {
+      const x = round(center-offset*.32);
+      const y = round(horizon*.66);
+      tile('throne',x-318,y);
+      if (WORLD.enemies.length) glow(x,y+166,25+sin(t*3)*5);
+    } else repeat(center-320-travel*.58,640,x=>tile('arch',x,vault));
     repeat(-travel*.82,480,x=>tile('rail',x,258+horizon*.9));
     for (let i=0;i<50;i++){
       const x=floor(((i*251+sin(t+i)*12+t*9-travel*.8)%W+W)%W);
