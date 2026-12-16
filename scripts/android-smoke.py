@@ -1,8 +1,9 @@
 """Verify an actual launch and touch response on a disposable emulator."""
 from pathlib import Path
-from subprocess import check_output
+from subprocess import check_output, TimeoutExpired
 from time import monotonic, sleep
 import struct
+import zlib
 
 PACKAGE = "com.arseniy.neoncore"
 shots = Path("test-results")
@@ -31,29 +32,45 @@ def capture():
                 sunset += 1
             if x < w*.27 and y < h*.16 and r > 150 and r > g*2 and r > b*1.75:
                 health += 1
-    return w, h, sunset, health
+    return (w, h, sunset, health), raw[offset:]
 
 
 def verify(name, check):
-    end = monotonic() + 36
+    end = monotonic() + 75
     while True:
         sleep(.6)
-        frame = capture()
+        try:
+            frame, pixels = capture()
+        except TimeoutExpired:
+            if monotonic() >= end:
+                raise
+            print("Emulator busy during screenshot, retrying", flush=True)
+            continue
         print(f"{name}: dimensions, sunset and health samples {frame}", flush=True)
         if check(*frame):
-            save(name)
+            save(name, frame[:2], pixels)
             return frame
         if monotonic() >= end:
-            save("unexpected")
+            save("unexpected", frame[:2], pixels)
             raise RuntimeError("Android display did not reach " + name)
 
 
-def save(name):
-    (shots / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p"))
+def save(name, size, pixels):
+    # Reuse the frame we inspected. A separate screencap may show a later state.
+    width, height = size
+
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+
+    header = struct.pack(">2I5B", width, height, 8, 6, 0, 0, 0)
+    stride = width * 4
+    scanlines = b"".join(b"\x00" + pixels[j:j+stride] for j in range(0, len(pixels), stride))
+    (shots / f"{name}.png").write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+        + chunk(b"IDAT", zlib.compress(scanlines)) + chunk(b"IEND", b""))
 
 
 def running(w, h, sunset, health):
-    return w > h and sunset > 550 and health > 50
+    return w > h and sunset > w*h*.0005 and health > w*h*.00005
 
 
 if __name__ == "__main__":

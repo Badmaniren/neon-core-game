@@ -21,7 +21,7 @@ fi
 emulator -list-avds
 adb start-server
 emulator -avd ashen -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot \
-  -gpu swiftshader -no-metrics -camera-back none -camera-front none > "$RUNNER_TEMP/avd.log" 2>&1 &
+  -gpu software -cores 2 -memory 2304 -no-metrics -camera-back none -camera-front none > "$RUNNER_TEMP/avd.log" 2>&1 &
 emulator_pid=$!
 trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
 for i in {1..120}; do
@@ -35,7 +35,17 @@ if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" != 1 ]]; then
 fi
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
-adb shell wm size 720x1520
-adb shell wm density 320
+adb shell settings put system screen_off_timeout 180000
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+adb shell wm size 480x1000
+adb shell wm density 210
+adb shell getprop ro.build.version.release
+adb shell dumpsys webviewupdate | grep 'Current WebView' || true
 adb install -t "$1"
-python3 scripts/android-smoke.py
+if ! python3 scripts/android-smoke.py; then
+  tail -24 "$RUNNER_TEMP/avd.log"
+  timeout 12 adb logcat -d 'AndroidRuntime:E' 'chromium:W' 'Capacitor/Console:I' 'Capacitor:E' '*:S' | tail -40 || true
+  exit 1
+fi
