@@ -84,6 +84,7 @@ const newPlayerState = () => ({
 });
 
 const player = { ...newRun(), ...newPlayerState() };
+let simulationTime = 0;
 let pendingRoom = null;
 let interaction = null;
 
@@ -402,6 +403,9 @@ function cameraX() {
 }
 
 function enterRoom(number) {
+  const death = pendingRoom === 1 ? {room:WORLD.roomIndex, souls:player.souls} : null;
+  if (death) sfx.chime([220, 165, 110]);
+  else if (pendingRoom) sfx.chime(number%3 === 0 ? [147, 196, 220] : [293, 440, 587]);
   pendingRoom = null;
   if (number === 1) {
     Object.assign(player, newRun());
@@ -420,6 +424,7 @@ function enterRoom(number) {
   cam.x = cameraX();
   cam.y = WORLD.FLOOR_Y - VIEW_H + 55;
   cam.shake = 0;
+  hud.roomStart(death);
   updateHUD();
 }
 
@@ -433,7 +438,6 @@ enterRoom(1);
 // including low-refresh WebViews. Never step a second room in the same frame.
 let prev = performance.now();
 let accumulator = 0;
-let simulationTime = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   const elapsed = Math.max(0, Math.min(0.1, (now - prev) / 1000));

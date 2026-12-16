@@ -59,3 +59,20 @@ test('resizing while paused reframes the arena without an extra physics step', (
   assert.ok(g.cam.x < g.player.x && g.player.x < g.cam.x + w);
   assert.equal(g.player.x, 1540);
 });
+
+test('the defeat notice summarizes the old run without keeping its stats or blocking input', () => {
+  const g = game();
+  const byId = g.document.getElementById;
+  g.enterRoom(3);
+  g.player.souls = 202;
+  g.hurtPlayer(1000,0);
+  assert.ok(byId('defeat').hidden);
+  g.loop(16);
+  assert.equal(byId('last-run').textContent, 'Зал 3 · Пепел 202');
+  assert.equal(g.player.souls, 0);
+  g.WORLD.enemies = [];
+  g.fire('keydown', {code:'KeyD'});
+  for (let n=2; n<140; n++) g.loop(16*n);
+  assert.ok(g.player.x > 110);
+  assert.ok(byId('defeat').hidden);
+});

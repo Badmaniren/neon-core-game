@@ -599,3 +599,25 @@ h1 { font: 500 2rem/1.32 Georgia, 'Times New Roman', serif; }
   box-shadow: 0 0 .8rem #56cdea, inset 0 0 .7rem #83e8ff;
   opacity: 1;
 }
+#hud.danger { box-shadow: inset 0 0 2.5rem #b70e28a6; }
+.danger .health { background: #ff7760; }
+.notice {
+  position: absolute;
+  top: max(3.65rem, 13%);
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  padding: .53rem 4.3rem .7rem;
+  background: linear-gradient(90deg, transparent, #180d1cec 25% 75%, transparent);
+  filter: drop-shadow(0 .13rem .22rem #0a0517bb);
+  text-shadow: 0 1px 3px #090414;
+  white-space: nowrap;
+}
+.notice strong {
+  display: block;
+  font: 600 1.27rem/1.24 Georgia, serif;
+  font-variant: small-caps;
+  letter-spacing: .07rem;
+  color: #ffa785;
+}
+.notice span { color: #e8d4bc; font-size: .78rem; }

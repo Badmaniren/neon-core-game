@@ -49,13 +49,37 @@ const hud = (() => {
     text('inventory', names.join('  ·  '));
   }
 
+  let defeatUntil = 0;
+  function roomStart(summary) {
+    const notice = byId('defeat');
+    notice.hidden = !summary;
+    defeatUntil = 0;
+    if (summary) {
+      text('last-run', 'Зал ' + summary.room + ' · Пепел ' + summary.souls);
+      defeatUntil = simulationTime + 2;
+      notice.style.opacity = 1;
+    }
+  }
   function update() {
+    if (defeatUntil) {
+      const seconds = defeatUntil - simulationTime;
+      if (seconds <= 0) {
+        defeatUntil = 0;
+        byId('defeat').hidden = true;
+      } else if (seconds < .5) {
+        byId('defeat').style.opacity = seconds * 2;
+      }
+    }
+    const health = player.hp / player.maxHp;
+    const danger = health > 0 && health <= .25;
+    if (changed('danger', danger)) byId('hud').classList.toggle('danger', danger);
+
     if (changed('use', interaction)) {
       byId('btn-use').style.display = interaction ? 'flex' : 'none';
       text('use-name', interaction === 'shrine' ? 'Алтарь' : 'Врата');
     }
-    scale('hp-Fill', player.hp / player.maxHp);
-    scale('hp-Lag', player.hp / player.maxHp);
+    scale('hp-Fill', health);
+    scale('hp-Lag', health);
     text('hp-txt', Math.max(0, Math.ceil(player.hp)) + ' / ' + player.maxHp);
     text('atk-txt', player.dmg);
     text('souls-txt', player.souls);
@@ -103,7 +127,7 @@ const hud = (() => {
   function dialog(open) {
     byId('hud').inert = open;
   }
-  return { update, dialog, relicCard };
+  return { update, dialog, relicCard, roomStart };
 })();
 
 function updateHUD() { hud.update(); }
