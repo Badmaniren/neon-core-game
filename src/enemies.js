@@ -131,7 +131,10 @@ function updateEnemy(e, dt, px, py) {
     e.vx *= Math.exp(-9 * dt);
   }
   const oldX = e.x;
-  if (Physics.moveX(e, e.vx * dt, WORLD.platforms)) e.vx = 0;
+  const step = e.vx * dt;
+  const travel = e.state === 'strike' || (active && e.state === 'chase' && !e.disarmed)
+    ? lungeDistance(e, player, step) : step;
+  if (Physics.moveX(e, travel, WORLD.platforms) || step !== travel) e.vx = 0;
   e.stepPhase += Math.abs(oldX - e.x) * Physics.STRIDE_PHASE / style.scale;
   if (e.type === 'wraith') {
     const target = active ? player.y - 4 : e.restY;

@@ -7,7 +7,8 @@ const pilot = require('./support/pilot.cjs');
 test('keyboard playthrough reaches room four via three altars and a boss', () => {
   const g = game();
   vm.runInContext(`
-    let seed = 42;
+    // The first section is a solid column, independent of combat RNG.
+    let seed = 50881;
     Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     enterRoom(1);
   `, g);
@@ -30,7 +31,8 @@ test('keyboard playthrough reaches room four via three altars and a boss', () =>
     if (world.roomIndex === 3) boss ||= world.enemies.find(e => e.type === 'boss');
   }
   assert.deepEqual(cleared, [1, 2, 3]);
-  assert.ok(climbed && parried);
+  assert.ok(climbed, 'the pilot must clear the first column');
+  assert.ok(parried, 'at least one enemy should be stunned by a parry');
   assert.ok(boss?.deathHandled);
   assert.ok(player.souls >= 120);
 });

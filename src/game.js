@@ -269,7 +269,14 @@ function update(dt) {
 
   const wasGrounded = player.grounded;
   const oldX = player.x;
-  player.wallDir = Physics.moveX(player, player.vx * dt, WORLD.platforms);
+  let travel = player.vx * dt;
+  if (player.atkTimer > 0 && !player.downSmash && player.offBalanceTimer <= 0) {
+    for (const e of WORLD.enemies) {
+      if (e.hp > 0) travel = lungeDistance(player, e, travel);
+    }
+    if (travel !== player.vx * dt) player.vx = 0;
+  }
+  player.wallDir = Physics.moveX(player, travel, WORLD.platforms);
   if (player.wallDir) {
     if (!player.climbing) player.vx = 0;
     player.skidTimer = 0;

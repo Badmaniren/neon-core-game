@@ -99,6 +99,43 @@ test('single early tap queues exactly one follow-up, facing matches input', () =
   assert.equal(p.comboStep, 2);
 });
 
+test('a close finisher stops in front of its target in either direction', () => {
+  for (const dir of [-1, 1]) {
+    const g = game(.8);
+    const { player: p, WORLD: w, Physics } = g;
+    const victim = g.createEnemyObj('stalker', p.x + dir * 40, w.FLOOR_Y, 1, 300);
+    w.enemies.push(victim);
+    p.comboStep = 2;
+    p.comboWindow = .35;
+    Object.assign(g.input, { x: dir, atkPressed: true });
+    for (let n = 0; n < 22; n++) {
+      g.update(Physics.STEP);
+      assert.ok((victim.x - p.x) * dir >= 32);
+    }
+    assert.ok(victim.hp < victim.maxHp);
+  }
+});
+
+test('no body barrier when running, rolling or lunging beneath another tier', () => {
+  for (const action of ['walk', 'roll', 'swing']) {
+    const g = game(.8);
+    const { player: p, WORLD: w, Physics } = g;
+    const start = p.x;
+    const victim = g.createEnemyObj('stalker', start + 16, w.FLOOR_Y, 1);
+    if (action === 'swing') {
+      victim.y -= 100;
+      w.platforms.push({x: 100, y: w.FLOOR_Y - 100, w: 180, h: 22, type: 'plat'});
+    }
+    victim.state = 'stunned';
+    victim.timer = 1;
+    w.enemies.push(victim);
+    Object.assign(g.input, { x: 1, dashPressed: action === 'roll', atkPressed: action === 'swing' });
+    for (let n = 0; n < 28; n++) g.update(Physics.STEP);
+    assert.ok(p.x > start + 22, action);
+    assert.equal(victim.hp, victim.maxHp);
+  }
+});
+
 test('a plunge lands on a platform and cannot also become a regular swing', () => {
   const g = game(.9);
   const { input, player: p, update, WORLD: w } = g;

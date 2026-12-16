@@ -143,6 +143,17 @@ function attackReach(p) {
   return base + (p.comboStep === 3 ? 16 : 0) + p.rangeBonus;
 }
 
+// A committed lunge has a stopping distance. Walking, jumping and rolling
+// still pass freely through opponents. Only limit the closing component,
+// never pull either fighter backwards when they already overlap.
+function lungeDistance(attacker, target, travel) {
+  const dx = target.x + target.w/2 - attacker.x - attacker.w/2;
+  const spacing = (attacker.w + target.w) * .56;
+  if (travel * dx <= 0 || Math.abs(dx) >= spacing + Math.abs(travel) ||
+      Math.abs(target.y + target.h/2 - attacker.y - attacker.h/2) >= 42) return travel;
+  return Math.sign(travel) * Math.max(0, Math.abs(dx) - spacing);
+}
+
 function executeWeaponImpact() {
   player.atkHitChecked = true;
   const isFinisher = player.comboStep === 3;
