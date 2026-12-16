@@ -85,8 +85,9 @@ if __name__ == "__main__":
     w, h, initial, hp = verify("game", running)
     adb("shell", "input", "tap", int(w - h*.096), int(h*.084))
     verify("pause", lambda w, h, sky, red: sky < initial*.23 and red < hp*.25)
-    # Esc follows the same path as the pause menu's Resume button.
-    adb("shell", "input", "keyevent", "KEYCODE_ESCAPE")
+    # Android can consume Escape before WebView receives a key event.
+    # Test the same Resume button a player actually uses on a phone.
+    adb("shell", "input", "tap", int(w*.67), int(h*.82))
     verify("resumed", running)
     assert adb("shell", "pidof", PACKAGE).strip()
     print("Android OK: landscape, live scene, touch pause, resume")
