@@ -38,7 +38,18 @@ def capture():
                 sunset += 1
             if x < w*.27 and y < h*.16 and r > 150 and r > g*2 and r > b*1.75:
                 health += 1
-    return (w, h, sunset, health), raw[offset:]
+    # Track the red scarf in a strip above the ground. Exclude the touch
+    # controls, HUD, and the first enemies beyond the entrance. This checks
+    # movement through a real WebView with no test hooks inside the game.
+    scarf = []
+    for y in range(int(h*.66), int(h*.86), 2):
+        for x in range(int(h*.45), min(w, int(h*1.16)), 2):
+            i = (y*w+x)*4 + offset
+            r, g, b = raw[i:i+3]
+            if r > 150 and g < r*.42 and b < r*.55:
+                scarf.append(x)
+    position = round(sum(scarf)/len(scarf)) if len(scarf) > 16 else 0
+    return (w, h, sunset, health, position), raw[offset:]
 
 
 def verify(name, check):
@@ -52,7 +63,7 @@ def verify(name, check):
                 raise
             print("Emulator busy during screenshot, retrying", flush=True)
             continue
-        print(f"{name}: dimensions, sunset and health samples {frame}", flush=True)
+        print(f"{name}: dimensions, sunset and health samples, scarf X {frame}", flush=True)
         if check(*frame):
             save(name, frame[:2], pixels)
             return frame
@@ -75,19 +86,21 @@ def save(name, size, pixels):
         + chunk(b"IDAT", zlib.compress(scanlines)) + chunk(b"IEND", b""))
 
 
-def running(w, h, sunset, health):
-    return w > h and sunset > w*h*.0005 and health > w*h*.00005
+def running(w, h, sunset, health, scarf):
+    return w > h and sunset > w*h*.0005 and health > w*h*.00005 and h*.45 < scarf < h*.68
 
 
 if __name__ == "__main__":
     print(adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity").decode())
     sleep(5)  # The activity is launched before WebView finishes its cold start.
-    w, h, initial, hp = verify("game", running)
+    w, h, initial, hp, _ = verify("game", running)
     adb("shell", "input", "tap", int(w - h*.096), int(h*.084))
-    verify("pause", lambda w, h, sky, red: sky < initial*.23 and red < hp*.25)
+    verify("pause", lambda w, h, sky, red, scarf: sky < initial*.23 and red < hp*.25 and not scarf)
     # Android can consume Escape before WebView receives a key event.
     # Test the same Resume button a player actually uses on a phone.
     adb("shell", "input", "tap", int(w*.67), int(h*.82))
-    verify("resumed", running)
+    *_, start_x = verify("resumed", running)
+    adb("shell", "input", "swipe", int(h*.30), int(h*.79), int(h*.345), int(h*.79), 760)
+    verify("walk", lambda w, h, sky, red, scarf: red > 0 and scarf > start_x + h*.12)
     assert adb("shell", "pidof", PACKAGE).strip()
-    print("Android OK: landscape, live scene, touch pause, resume")
+    print("Android OK: landscape, live scene, touch pause, resume, stick movement")
