@@ -1,27 +1,36 @@
-// Apply to the freshly generated Capacitor project, never to the web source.
+// CI starts with an empty checkout. Local iterations reuse the same project.
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const icon = require('../art/app-icon.cjs');
 const { Surface } = require('../art/raster.cjs');
 
 const app = 'android/app';
 const main = path.join(app, 'src/main');
 const res = path.join(main, 'res');
-const build = Number(process.env.GITHUB_RUN_NUMBER || 1);
+const gradle = path.join(app, 'build.gradle');
+const existing = fs.existsSync(gradle);
+const current = existing && fs.readFileSync(gradle,'utf8').match(/versionCode (\d+)/);
+const build = Number(process.env.GITHUB_RUN_NUMBER || current?.[1] || 1);
 if (!Number.isSafeInteger(build) || build < 1) throw Error('Invalid build number');
+
+execFileSync(process.execPath, [require.resolve('@capacitor/cli/bin/capacitor'),
+  existing ? 'sync' : 'add', 'android'], {stdio:'inherit'});
 
 function patch(file, before, after) {
   const original = fs.readFileSync(file, 'utf8');
-  if (!original.includes(before)) throw Error('Unknown Capacitor template: ' + file);
-  fs.writeFileSync(file, original.replace(before, after));
+  if (typeof before === 'string' && original.includes(after)) return;
+  const result = original.replace(before, after);
+  if (result === original && !original.includes(after)) throw Error('Unknown Capacitor template: ' + file);
+  fs.writeFileSync(file, result);
 }
 
 const manifest = path.join(main, 'AndroidManifest.xml');
 patch(manifest, '<application', '<application android:appCategory="game"');
 patch(manifest, '<activity', '<activity android:screenOrientation="sensorLandscape"');
 patch(manifest, '<!-- Permissions -->', '<uses-permission android:name="android.permission.VIBRATE" />');
-patch(path.join(app, 'build.gradle'), 'versionCode 1', 'versionCode ' + build);
-patch(path.join(app, 'build.gradle'), 'versionName "1.0"', 'versionName "1.0.' + build + '"');
+patch(gradle, /versionCode \d+\b/, 'versionCode ' + build);
+patch(gradle, /versionName "1\.0(?:\.\d+)?"/, 'versionName "1.0.' + build + '"');
 
 patch(path.join(res,'values/ic_launcher_background.xml'), '#FFFFFF', '#211026');
 patch(path.join(res,'values/styles.xml'), '<item name="android:background">@drawable/splash</item>', [

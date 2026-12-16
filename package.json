@@ -8,7 +8,7 @@
     "test": "node --test",
     "smoke": "node scripts/smoke.cjs",
     "art": "node art/build.cjs && node art/sky.cjs && node art/moon.cjs && node art/city.cjs && node art/stage.cjs && node art/crest.cjs",
-    "android": "node scripts/copy-web.cjs && cap add android && node scripts/android.cjs"
+    "android": "node scripts/copy-web.cjs && node scripts/android.cjs"
   },
   "dependencies": {
     "@capacitor/android": "8.7.1",
