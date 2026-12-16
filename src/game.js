@@ -1,19 +1,23 @@
-// src/game.js — 14-суставная биомеханика, честная коллизия клинка, расчленёнка, кишки, занос и сальто
-
+// World pixels stay independent of the Android display density.
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-let W = window.innerWidth, H = window.innerHeight;
+const VIEW_H = 390;
+let W, H;
 function resize() {
-  // Keep the pixel grid stable and bound the mobile fill rate.
-  W = Math.max(1, Math.min(1120, Math.round(window.innerWidth * VIEW_H / Math.max(1, window.innerHeight))));
+  const width = Math.max(562, Math.min(1120, Math.round(window.innerWidth * VIEW_H / Math.max(1, window.innerHeight))));
+  if (W === width) return false;
+  W = width;
   H = VIEW_H;
   canvas.width = W; canvas.height = H;
   ctx.imageSmoothingEnabled = false;
+  return true;
 }
-window.addEventListener('resize', resize);
-
-// Приближенная камера (VIEW_H = 390), чтобы все суставы, кисти, раны и стопы были крупными и чёткими!
-const VIEW_H = 390;
+window.addEventListener('resize', () => {
+  if (!resize()) return;
+  cam.x = cameraX();
+  updateHUD();
+  render();
+});
 resize();
 const GRAVITY = Physics.GRAVITY;
 let hitstopTimer = 0;
@@ -99,6 +103,7 @@ function pauseGame(value = !paused) {
   Controls.clear();
   if (pausedForModal || value === paused) return;
   paused = value;
+  hud.dialog(paused);
   document.getElementById('pause-modal').hidden = !paused;
   if (paused) document.getElementById('btn-resume').focus();
   accumulator = 0;
@@ -108,22 +113,23 @@ function pauseGame(value = !paused) {
 function openRelicModal() {
   Controls.clear();
   pausedForModal = true;
+  hud.dialog(true);
   cardsContainer.innerHTML = '';
   const pool = RELIC_POOL.filter(rel => !rel.available || rel.available(player));
   const shuffled = [];
   while (shuffled.length < 3 && pool.length) {
     shuffled.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
   }
-  shuffled.forEach(rel => {
-    const card = document.createElement('button');
-    card.className = 'relic-card';
-    card.innerHTML = `<h4>${rel.name}</h4><p>${rel.desc}</p>`;
+  shuffled.forEach((rel, index) => {
+    const card = hud.relicCard(rel, index);
     card.onclick = () => {
       if (!pausedForModal || WORLD.shrine.used || card.parentNode !== cardsContainer) return;
       rel.apply(player);
       player.relics.push(rel.name);
       WORLD.shrine.used = true;
       pausedForModal = false;
+      interaction = null;
+      hud.dialog(false);
       relicModal.style.display = 'none';
       spawnParticles(WORLD.shrine.x, WORLD.shrine.y - 30, '#c4a46c', 25, 260);
       updateHUD();
@@ -384,16 +390,19 @@ function updateWorldEntities(dt) {
   updateEffects(dt);
 
   // Камера
-  const scale = H / VIEW_H;
-  const viewW = W / scale;
-  const look = Math.max(-48, Math.min(48, player.vx * 0.16));
-  const margin = Math.min(115, viewW * 0.18);
-  const targetCamX = Math.max(-margin, Math.min(WORLD.roomWidth - viewW + margin, pxCenter + look - viewW / 2));
+  const targetCamX = cameraX();
   const targetCamY = Math.min(WORLD.FLOOR_Y - VIEW_H + 55, player.y - VIEW_H * 0.54);
   cam.x += (targetCamX - cam.x) * Math.min(1, dt * 8);
   cam.y += (targetCamY - cam.y) * Math.min(1, dt * 7);
   if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 28);
 
+}
+
+function cameraX() {
+  const look = Math.max(-48, Math.min(48, player.vx * .16));
+  const margin = Math.min(115, W * .18);
+  const center = player.x + player.w / 2 + look - W / 2;
+  return Math.max(-margin, Math.min(WORLD.roomWidth - W + margin, center));
 }
 
 function enterRoom(number) {
@@ -407,43 +416,15 @@ function enterRoom(number) {
   input.atkPressed = input.dashPressed = input.parryPressed = input.usePressed = false;
   hitstopTimer = 0;
   pausedForModal = false;
+  hud.dialog(paused);
   relicModal.style.display = 'none';
   cardsContainer.innerHTML = '';
   interaction = null;
   generateRoom(number, player);
-  cam.x = -Math.min(115, W / H * VIEW_H * 0.18);
+  cam.x = cameraX();
   cam.y = WORLD.FLOOR_Y - VIEW_H + 55;
   cam.shake = 0;
   updateHUD();
-}
-
-function updateHUD() {
-  const useBtn = document.getElementById('btn-use');
-  useBtn.style.display = interaction ? 'flex' : 'none';
-  useBtn.textContent = interaction === 'shrine' ? 'ДАР' : 'ВРАТА';
-  const pct = Math.max(0, (player.hp / player.maxHp) * 100);
-  document.getElementById('hp-Fill').style.width = `${pct}%`;
-  document.getElementById('hp-Lag').style.width = `${pct}%`;
-  document.getElementById('hp-txt').textContent = `${Math.max(0, Math.ceil(player.hp))} / ${player.maxHp}`;
-  document.getElementById('atk-txt').textContent = `УРОН: ${player.dmg}`;
-  document.getElementById('souls-txt').textContent = `ПЕПЕЛ: ${player.souls}`;
-  const isBoss = (WORLD.roomIndex % 3 === 0);
-  document.getElementById('room-name').textContent = isBoss
-    ? `ЗАЛ ${WORLD.roomIndex} — ТРОН ПОВЕЛИТЕЛЯ (БОСС)`
-    : `ЗАЛ ${WORLD.roomIndex} — ЦИТАДЕЛЬ ПЕПЛА`;
-  document.getElementById('room-status').textContent = WORLD.enemies.length > 0
-    ? `Врагов в зале: ${WORLD.enemies.length}`
-    : `Зал очищен — Врата открыты!`;
-  document.getElementById('relics-list').innerHTML = player.relics.map(r => `<span class="relic-tag">${r}</span>`).join('');
-
-  for (let i = 1; i <= 3; i++) {
-    const dot = document.getElementById(`cd-${i}`);
-    if (player.comboWindow > 0 && player.comboStep >= i) dot.classList.add('active');
-    else dot.classList.remove('active');
-  }
-  document.getElementById('cd-atk').style.height = player.atkCd > 0 ? `${(player.atkCd / player.atkCdMax) * 100}%` : '0%';
-  document.getElementById('cd-dash').style.height = player.dashCd > 0 ? `${(player.dashCd / player.dashCdMax) * 100}%` : '0%';
-  document.getElementById('cd-parry').style.height = player.parryCd > 0 ? `${(player.parryCd / player.parryCdMax) * 100}%` : '0%';
 }
 
 Controls.install({

@@ -1,0 +1,106 @@
+// The HUD reads the simulation once per frame. Touch and keyboard both
+// go through Controls, including when focus moves to a modal dialog.
+const hud = (() => {
+  const elements = new Map();
+  const byId = id => {
+    if (!elements.has(id)) elements.set(id, document.getElementById(id));
+    return elements.get(id);
+  };
+  const icons = new Map(RELIC_POOL.map(rel => [rel.name, rel]));
+  const last = new Map();
+  const changed = (id, value) => {
+    if (last.get(id) === value) return false;
+    last.set(id, value);
+    return true;
+  };
+  const text = (id, value) => {
+    if (changed(id, value)) byId(id).textContent = value;
+  };
+  const scale = (id, amount, axis = 'X') => {
+    const value = Math.round(Math.min(1, Math.max(0, amount)) * 1000) / 1000;
+    if (changed(id, value)) byId(id).style.transform = 'scale' + axis + '(' + value + ')';
+  };
+  function relicIcon(rel) {
+    const name = rel.id === 'cleaver' ? 'sword' : rel.id;
+    return '<svg aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+  }
+  function relicCard(rel, index) {
+    const card = document.createElement('button');
+    card.className = 'relic-card';
+    card.dataset.relic = rel.id;
+    card.innerHTML = '<kbd>' + (index + 1) + '</kbd><span class="medal">' + relicIcon(rel)
+      + '</span><strong>' + rel.name + '</strong><p>' + rel.desc + '</p>';
+    return card;
+  }
+  function inventory(relics) {
+    const counts = new Map();
+    for (const name of relics) counts.set(name, (counts.get(name) || 0) + 1);
+    const names = [], symbols = [];
+    for (const [name, count] of counts) {
+      const label = name + (count > 1 ? ' ×' + count : '');
+      names.push(label);
+      const rel = icons.get(name);
+      if (rel) {
+        symbols.push('<span data-relic="' + rel.id + '" title="' + label + '">' + relicIcon(rel)
+          + (count > 1 ? '<b>' + count + '</b>' : '') + '</span>');
+      }
+    }
+    byId('relics-list').innerHTML = symbols.join('');
+    text('inventory', names.join('  ·  '));
+  }
+
+  function update() {
+    if (changed('use', interaction)) {
+      byId('btn-use').style.display = interaction ? 'flex' : 'none';
+      text('use-name', interaction === 'shrine' ? 'Алтарь' : 'Врата');
+    }
+    scale('hp-Fill', player.hp / player.maxHp);
+    scale('hp-Lag', player.hp / player.maxHp);
+    text('hp-txt', Math.max(0, Math.ceil(player.hp)) + ' / ' + player.maxHp);
+    text('atk-txt', player.dmg);
+    text('souls-txt', player.souls);
+    const isBoss = WORLD.roomIndex % 3 === 0;
+    if (changed('room', WORLD.roomIndex)) {
+      text('room-name', 'Зал ' + WORLD.roomIndex + ' · ' + (isBoss ? 'Престол' : 'Цитадель пепла'));
+    }
+    const alive = WORLD.enemies.length;
+    if (changed('count', alive)) {
+      byId('room-status').classList.toggle('clear', !alive);
+    }
+    const target = alive === 1 ? WORLD.enemies[0] : !alive ? WORLD.portal : null;
+    const leftHint = target && target.x < cam.x - 10;
+    const rightHint = target && target.x > cam.x + W - 10;
+    const status = alive ? 'Врагов в зале · ' + alive : 'Врата открыты';
+    text('room-status', (leftHint ? '←  ' : '') + status + (rightHint ? '  →' : ''));
+    const boss = isBoss && WORLD.enemies.find(e => e.type === 'boss' && e.hp > 0);
+    if (changed('boss', !!boss)) byId('boss').hidden = !boss;
+    if (boss) scale('boss-hp', boss.hp / boss.maxHp);
+    if (changed('relics', player.relics.length)) inventory(player.relics);
+    const combo = player.comboWindow > 0 || player.atkTimer > 0 ? player.comboStep : 0;
+    if (changed('combo', combo)) {
+      for (let i = 1; i <= 3; i++) byId('cd-' + i).classList.toggle('active', combo >= i);
+    }
+    scale('cd-atk', player.atkCd / player.atkCdMax, 'Y');
+    scale('cd-dash', player.dashCd / player.dashCdMax, 'Y');
+    scale('cd-parry', player.parryCd / player.parryCdMax, 'Y');
+
+    // Fade only the controls nearest an actor. Their hit areas never move.
+    let left = false, right = false;
+    for (let i = -1; i < alive && !(left && right); i++) {
+      const body = i < 0 ? player : WORLD.enemies[i];
+      const x = body.x + body.w / 2 - cam.x;
+      const feet = body.y + body.h - cam.y;
+      if (x < -16 || x > W+16 || feet < H-178 || feet - body.h > H) continue;
+      if (x < 155) left = true;
+      if (x > W-220) right = true;
+    }
+    if (changed('stick', left)) byId('stick-zone').classList.toggle('crowded', left);
+    if (changed('actions', right)) byId('buttons').classList.toggle('crowded', right);
+  }
+  function dialog(open) {
+    byId('hud').inert = open;
+  }
+  return { update, dialog, relicCard };
+})();
+
+function updateHUD() { hud.update(); }

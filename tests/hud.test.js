@@ -1,0 +1,61 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const game = require('./support/game.cjs');
+
+test('boss gauge, final enemy cue and gate message follow the active room', () => {
+  const g = game();
+  const byId = g.document.getElementById;
+  g.enterRoom(3);
+  const boss = g.WORLD.enemies[0];
+  boss.hp = boss.maxHp / 2;
+  g.updateHUD();
+  assert.equal(byId('boss').hidden, false);
+  assert.equal(byId('boss-hp').style.transform, 'scaleX(0.5)');
+  assert.match(byId('room-status').textContent, /→/);
+  g.cam.x = 450;
+  boss.x = 280;
+  g.updateHUD();
+  assert.match(byId('room-status').textContent, /←/);
+  g.WORLD.enemies = [];
+  g.updateHUD();
+  assert.equal(byId('boss').hidden, true);
+  assert.match(byId('room-status').textContent, /Врата открыты/);
+  g.enterRoom(4);
+  assert.doesNotMatch(byId('room-status').textContent, /Врата открыты/);
+});
+
+test('dialog blocks the HUD, repeated relics are counted, death clears the display', () => {
+  const g = game();
+  const byId = g.document.getElementById;
+  g.pauseGame(true);
+  assert.ok(byId('hud').inert);
+  g.pauseGame(false);
+  g.openRelicModal();
+  assert.ok(byId('hud').inert);
+  byId('cards-container').children[0].click();
+  assert.ok(!byId('hud').inert);
+  g.player.relics.push(g.player.relics[0]);
+  g.updateHUD();
+  assert.match(byId('inventory').textContent, /×2/);
+  g.hurtPlayer(200, 0);
+  g.loop(15);
+  assert.equal(byId('inventory').textContent, '');
+  assert.equal(byId('relics-list').innerHTML, '');
+});
+
+test('resizing while paused reframes the arena without an extra physics step', () => {
+  const g = game();
+  g.pauseGame(true);
+  g.player.x = 1540;
+  let draws = 0;
+  g.render = () => draws++;
+  g.innerWidth = 360;
+  g.innerHeight = 800;
+  g.fire('resize');
+  g.fire('resize');
+  const w = g.document.getElementById('game').width;
+  assert.equal(w, 562);
+  assert.equal(draws, 1);
+  assert.ok(g.cam.x < g.player.x && g.player.x < g.cam.x + w);
+  assert.equal(g.player.x, 1540);
+});

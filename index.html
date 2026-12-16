@@ -1,111 +1,118 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#100d1a">
 <title>ASHEN BLADE</title>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #07080c; font-family: 'Segoe UI', Roboto, sans-serif; touch-action: none; color: #e6e1d6; }
-  canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
-
-  #hud {
-    position: absolute; inset: 0; pointer-events: none;
-    display: flex; flex-direction: column; justify-content: space-between;
-    padding: max(10px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
-  }
-  .top-row { display: flex; justify-content: space-between; align-items: flex-start; }
-  .player-stats {
-    display: flex; flex-direction: column; gap: 5px;
-    background: rgba(10, 11, 16, 0.88); border: 1px solid rgba(196, 164, 108, 0.45);
-    padding: 8px 12px; border-radius: 6px; min-width: 230px; box-shadow: 0 4px 18px rgba(0,0,0,0.7);
-  }
-  .hp-bar-wrap { width: 100%; height: 12px; background: #1a1013; border: 1px solid #5a383e; border-radius: 2px; overflow: hidden; position: relative; }
-  #hp-Lag { position: absolute; inset: 0; width: 100%; background: #e8a828; transition: width 0.4s ease-out; }
-  #hp-Fill { position: absolute; inset: 0; width: 100%; background: linear-gradient(90deg, #8a1826, #e63246); }
-  .meta-row { display: flex; justify-content: space-between; align-items: center; font-size: 11px; letter-spacing: 0.7px; color: #c4a46c; font-weight: 800; }
-  .combo-dots { display: flex; gap: 4px; }
-  .c-dot { width: 8px; height: 8px; border-radius: 2px; background: #282b36; border: 1px solid #555b70; }
-  .c-dot.active { background: #ffbe42; border-color: #fff; box-shadow: 0 0 6px #ffbe42; }
-  .relics-bar { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 2px; }
-  .relic-tag { font-size: 10px; padding: 2px 6px; border-radius: 3px; background: rgba(196, 164, 108, 0.16); border: 1px solid rgba(196, 164, 108, 0.45); color: #f0dbb0; }
-
-  .room-badge { background: rgba(10, 11, 16, 0.88); border: 1px solid rgba(196, 164, 108, 0.3); padding: 8px 14px; border-radius: 6px; text-align: right; }
-  .room-title { font-size: 13px; font-weight: 900; letter-spacing: 1.4px; color: #c4a46c; text-transform: uppercase; }
-  .room-sub { font-size: 11px; color: #9ba0ab; margin-top: 2px; }
-
-  .controls-row { display: flex; justify-content: space-between; align-items: flex-end; width: 100%; }
-  #stick-zone { width: 155px; height: 155px; position: relative; pointer-events: auto; }
-  .stick-base { position: absolute; left: 50%; top: 50%; width: 118px; height: 118px; transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid rgba(196, 164, 108, 0.38); background: radial-gradient(circle, rgba(196, 164, 108, 0.1) 0%, rgba(10, 10, 14, 0.55) 100%); }
-  #stick-knob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle, #ebd4aa 0%, #9c7a44 100%); box-shadow: 0 0 14px rgba(196, 164, 108, 0.55); }
-
-  .action-buttons { position: relative; width: 235px; height: 165px; pointer-events: auto; }
-  .act-btn { position: absolute; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 900; letter-spacing: 0.7px; color: #f5efe6; border: 2px solid rgba(255, 255, 255, 0.28); overflow: hidden; }
-  .act-btn:active, .act-btn.pressed { transform: scale(0.88); filter: brightness(1.25); }
-  .cd-overlay { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0, 0, 0, 0.68); height: 0%; pointer-events: none; }
-  #btn-atk { width: 84px; height: 84px; right: 68px; bottom: 6px; background: radial-gradient(circle, rgba(196, 52, 68, 0.82), rgba(75, 16, 25, 0.92)); border-color: #e05364; font-size: 13px; }
-  #btn-jmp { width: 72px; height: 72px; right: 0px; bottom: 58px; background: radial-gradient(circle, rgba(72, 130, 180, 0.76), rgba(24, 48, 72, 0.92)); border-color: #6ab0e8; font-size: 11px; }
-  #btn-dash { width: 64px; height: 64px; right: 150px; bottom: 48px; background: radial-gradient(circle, rgba(196, 164, 108, 0.76), rgba(64, 50, 28, 0.92)); border-color: #d8b878; font-size: 11px; }
-  #btn-parry { width: 60px; height: 60px; right: 84px; bottom: 98px; background: radial-gradient(circle, rgba(120, 140, 180, 0.78), rgba(35, 42, 60, 0.92)); border-color: #9ab4e8; font-size: 10px; }
-  #btn-use { width: 64px; height: 64px; right: 12px; bottom: 132px; background: radial-gradient(circle, rgba(90, 185, 130, 0.88), rgba(25, 65, 42, 0.95)); border-color: #68e09c; font-size: 11px; display: none; }
-
-  #relic-modal { position: absolute; inset: 0; z-index: 20; background: rgba(6, 7, 10, 0.92); backdrop-filter: blur(8px); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
-  .modal-title { font-size: 20px; font-weight: 900; letter-spacing: 2px; color: #c4a46c; margin-bottom: 6px; }
-  .modal-sub { font-size: 12px; color: #9296a0; margin-bottom: 18px; }
-  .cards-row { display: flex; gap: 14px; max-width: 680px; width: 100%; justify-content: center; }
-  .relic-card { flex: 1; background: linear-gradient(180deg, #181a22 0%, #0f1117 100%); border: 2px solid #c4a46c; border-radius: 8px; padding: 14px; pointer-events: auto; text-align: left; }
-  .relic-card h4 { color: #f0dbb0; font-size: 14px; margin-bottom: 6px; }
-  .relic-card p { color: #a6aab5; font-size: 12px; line-height: 1.35; }
-  button { color: inherit; background: #171a24; border: 1px solid #c4a46c; padding: 12px; cursor: pointer; }
-  #btn-pause { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); }
-  #pause-modal { position: absolute; inset: 0; z-index: 25; background: #0d0f18ed; text-align: center; display: grid; place-content: center; gap: 12px; }
-  [hidden] { display: none !important; }
-</style>
+<link rel="stylesheet" href="src/game.css">
+<link rel="icon" href="src/crest.png">
 </head>
 <body>
-<canvas id="game"></canvas>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-sword" viewBox="0 0 40 40">
+    <path d="M6 30l4 4-4 4-4-4zM8 27l6-6 4 4-6 6zM10 17l3 3 7 7 3 3 1 5-4-1-3-6-5-5-6-3-1-4zM14 17L29 3l9-1-2 9-14 15-2-3 13-15-15 13z"/>
+  </symbol>
+  <symbol id="i-parry" viewBox="0 0 40 40">
+    <path fill-rule="evenodd" d="M20 2Q12 7 4 7q0 23 16 31Q36 30 36 7Q28 7 20 2Zm0 4Q14 10 8 10q0 17 12 24 12-7 12-24-6 0-12-4Z"/>
+    <path d="M20 8l2.5 8L30 18l-7.5 2.5L20 31l-2.5-10.5L10 18l7.5-2Z"/>
+  </symbol>
+  <symbol id="i-dash" viewBox="0 0 40 40">
+    <path d="M2 11h16l8 8-13 12H5l13-12-2-2H2l11-2zM20 8h7l12 11-14 13h-8l14-13zM1 22l13-2-4 4z"/>
+  </symbol>
+  <symbol id="i-jump" viewBox="0 0 40 40">
+    <path d="M3 23L20 3l17 20-17-10zM8 33l12-16 12 16-12-8zM20 29l3 5-3 5-3-5z"/>
+  </symbol>
+  <symbol id="i-use" viewBox="0 0 40 40">
+    <path fill-rule="evenodd" d="M20 1l13 19-13 19L7 20Zm0 5L11 20l9 14 9-14zM20 11l5 9-5 9-5-9zM7 7L3 20l4 13-7-13zm26 0 7 13-7 13 4-13z"/>
+  </symbol>
+  <symbol id="i-ash" viewBox="0 0 40 40">
+    <path d="M15 2c9 4 14 13 11 19 4-3 5-7 5-9 10 11 2 24-10 26 7-5 4-13 0-15-1 5-7 8-3 15C1 34 1 20 10 12c-1 5 1 8 2 9C18 13 19 9 15 2Z"/>
+  </symbol>
+  <symbol id="i-pause" viewBox="0 0 40 40"><path d="M9 9l8-3v25l-8 3zm15 0 8-3v25l-8 3z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 40 40"><path d="M10 4l24 16-24 16z"/></symbol>
+  <symbol id="i-daggers" viewBox="0 0 40 40">
+    <path d="M17 33L10 20 3 8l8 4 9 16zm-2-15-8 6-2-2 8-6zM8 24l-5 8-3-2 6-8zM22 30l4-3 7 8-3 2zM20 26l6-6 1-6 9-7-2 10-11 12zM19 25l3-4 10 5-1 3zM31 29l8 2-1 3-7-3z"/>
+  </symbol>
+  <symbol id="i-hammer" viewBox="0 0 40 40">
+    <path d="M9 6l7-5 6 5-7 7zM16 15l8-8 11 11-8 8zM28 28l8-8 4 4-8 8zM14 20l3-3 5 5-4 3-6 4-6 8-4-4 8-7z"/>
+  </symbol>
+  <symbol id="i-shock" viewBox="0 0 40 40"><path d="M21 2h12L19 16l13-1L7 39l9-18H6zM7 8l6 5-5-1zM30 24l5-3-2 6z"/></symbol>
+  <symbol id="i-vamp" viewBox="0 0 40 40"><path fill-rule="evenodd" d="M7 17 20 1l13 16a14 14 0 1 1-26 0Zm4 1Q6 30 20 33l-4-7 4-14-7 10z"/></symbol>
+  <symbol id="i-poise" viewBox="0 0 40 40"><path d="M19 19 18 9l-6-7 8 4 5-4-2 8 1 7 11-9-3 8-9 7 5 5 10 7-14-4-3-5-2 12-4-10-4 4-10 2 13-9L5 13 3 7z"/></symbol>
+</svg>
+<canvas id="game" aria-label="Ashen Blade"></canvas>
 <div id="hud">
   <div class="top-row">
-    <div class="player-stats">
-      <div class="meta-row"><span>ПЕПЕЛЬНЫЙ СТРАЖ</span><span id="hp-txt">100 / 100</span></div>
-      <div class="hp-bar-wrap"><div id="hp-Lag"></div><div id="hp-Fill"></div></div>
-      <div class="meta-row">
-        <span id="atk-txt">УРОН: 25</span>
-        <div class="combo-dots"><div class="c-dot" id="cd-1"></div><div class="c-dot" id="cd-2"></div><div class="c-dot" id="cd-3"></div></div>
-        <span id="souls-txt">ПЕПЕЛ: 0</span>
+    <div class="stats">
+      <div class="vitals">
+        <div class="health"><div class="track">
+          <div id="hp-Lag"></div><div id="hp-Fill"></div>
+          <strong id="hp-txt"></strong>
+        </div></div>
+        <div class="numbers">
+          <span title="Урон"><svg><use href="#i-sword"/></svg><b id="atk-txt"></b></span>
+          <span title="Пепел"><svg><use href="#i-ash"/></svg><b id="souls-txt"></b></span>
+          <span class="combo" aria-label="Серия ударов"><i id="cd-1"></i><i id="cd-2"></i><i id="cd-3"></i></span>
+        </div>
       </div>
-      <div class="relics-bar" id="relics-list"></div>
+      <div class="crest"></div>
+      <div id="relics-list"></div>
     </div>
-    <div class="room-badge">
-      <div class="room-title" id="room-name">ЗАЛ 1 — ЦИТАДЕЛЬ ПЕПЛА</div>
-      <div class="room-sub" id="room-status">Врагов в зале: 0</div>
+    <div id="boss" hidden>
+      <strong>Повелитель пепла</strong>
+      <div class="boss-track"><div id="boss-hp"></div></div>
+    </div>
+    <div class="location">
+      <div>
+        <strong id="room-name"></strong>
+        <div id="room-status"></div>
+      </div>
+      <button id="btn-pause" aria-label="Пауза" title="Пауза (Esc)"><svg><use href="#i-pause"/></svg></button>
     </div>
   </div>
   <div class="controls-row">
-    <div id="stick-zone"><div class="stick-base"></div><div id="stick-knob"></div></div>
-    <div class="action-buttons">
-      <div class="act-btn" id="btn-use">ВЗЯТЬ</div>
-      <div class="act-btn" id="btn-parry"><span>ЩИТ</span><div class="cd-overlay" id="cd-parry"></div></div>
-      <div class="act-btn" id="btn-dash"><span>РЫВОК</span><div class="cd-overlay" id="cd-dash"></div></div>
-      <div class="act-btn" id="btn-jmp"><span>ПРЫЖОК</span></div>
-      <div class="act-btn" id="btn-atk"><span>УДАР</span><div class="cd-overlay" id="cd-atk"></div></div>
+    <div id="stick-zone" aria-label="Движение">
+      <div class="stick-base">
+        <i></i><i></i><i></i><i></i>
+      </div>
+      <div id="stick-knob"></div>
+    </div>
+    <div class="keys"><kbd>A</kbd><kbd>D</kbd> Бег <kbd>S</kbd> Спуск <kbd>Пробел</kbd> Прыжок</div>
+    <div class="action-buttons" id="buttons">
+      <button id="btn-use" class="action"><svg><use href="#i-use"/></svg><span id="use-name"></span><kbd>E</kbd></button>
+      <button id="btn-parry" class="action" aria-label="Парирование"><svg><use href="#i-parry"/></svg><span id="cd-parry" class="cd"></span><kbd>K</kbd></button>
+      <button id="btn-dash" class="action" aria-label="Рывок"><svg><use href="#i-dash"/></svg><span id="cd-dash" class="cd"></span><kbd>L</kbd></button>
+      <button id="btn-jmp" class="action" aria-label="Прыжок"><svg><use href="#i-jump"/></svg></button>
+      <button id="btn-atk" class="action" aria-label="Удар"><svg><use href="#i-sword"/></svg><span id="cd-atk" class="cd"></span><kbd>J</kbd></button>
     </div>
   </div>
 </div>
-<button id="btn-pause" aria-label="Пауза">Ⅱ</button>
-<section id="pause-modal" hidden role="dialog" aria-modal="true" aria-label="Пауза">
-  <h2>Пауза</h2>
-  <p>Движение — A и D · Прыжок — пробел · Спуск — S</p>
-  <p>Удар — J · Парирование — K · Рывок — L · Действие — E</p>
-  <button id="btn-resume">Продолжить</button>
+<section class="screen" id="pause-modal" hidden role="dialog" aria-modal="true" aria-label="Пауза">
+  <div class="heading">
+    <div class="kicker">Ashen Blade</div>
+    <h1>Пауза</h1>
+  </div>
+  <div class="guide">
+    <div><svg><use href="#i-sword"/></svg><div><b>Удар <kbd>J</kbd></b><span>Третий удар серии сильнее</span></div></div>
+    <div><svg><use href="#i-parry"/></svg><div><b>Парирование <kbd>K</kbd></b><span>Нажми перед ударом врага</span></div></div>
+    <div><svg><use href="#i-jump"/></svg><div><b>Прыжок <kbd>Пробел</kbd></b><span>Удерживай для высоты</span></div></div>
+    <div><svg><use href="#i-dash"/></svg><div><b>Рывок <kbd>L</kbd></b><span>Уходи от атак и волн</span></div></div>
+    <div><svg><use href="#i-use"/></svg><div><b>Действие <kbd>E</kbd></b><span>Возле алтаря и врат</span></div></div>
+    <div><svg><use href="#i-ash"/></svg><div><b>Спуск <kbd>S</kbd></b><span>Вниз на платформе или уступе</span></div></div>
+  </div>
+  <div id="inventory"></div>
+  <div class="pause-bottom">
+    <button class="primary" id="btn-resume"><svg><use href="#i-play"/></svg>Продолжить</button>
+  </div>
 </section>
-<div id="relic-modal" role="dialog" aria-modal="true" aria-label="Алтарь предков">
-  <div class="modal-title">АЛТАРЬ ПРЕДКОВ</div>
-  <div class="modal-sub">Выбери древнюю реликвию</div>
-  <div class="cards-row" id="cards-container"></div>
-</div>
-
-<!-- МОДУЛИ ИГРЫ -->
+<section class="screen" id="relic-modal" role="dialog" aria-modal="true" aria-label="Алтарь предков">
+  <div class="heading">
+    <div class="kicker">Алтарь предков</div>
+    <h1>Выбери реликвию</h1>
+  </div>
+  <div class="cards" id="cards-container"></div>
+</section>
 <script src="src/controls.js"></script>
 <script src="src/physics.js"></script>
 <script src="src/world.js"></script>
@@ -117,6 +124,7 @@
 <script src="src/stone.js"></script>
 <script src="src/scenery.js"></script>
 <script src="src/renderer.js"></script>
+<script src="src/hud.js"></script>
 <script src="src/game.js"></script>
 </body>
 </html>
