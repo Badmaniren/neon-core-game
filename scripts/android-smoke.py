@@ -16,7 +16,13 @@ def adb(*args):
 
 def capture():
     # screencap with no -p returns RGBA or RGBX on the Android 15 emulator.
-    raw = adb("exec-out", "screencap")
+    # 'exec-out screencap' can truncate large frames on busy emulators.
+    # The sync protocol checks the length before the frame is decoded.
+    remote = "/data/local/tmp/ashen-frame.raw"
+    local = shots / "frame.raw"
+    adb("shell", "screencap", remote)
+    adb("pull", "-Z", remote, local)
+    raw = local.read_bytes()
     w, h, fmt = struct.unpack_from("<III", raw)
     offset = len(raw) - 4 * w * h
     if fmt not in (1, 2) or offset not in (12, 16):
@@ -75,6 +81,7 @@ def running(w, h, sunset, health):
 
 if __name__ == "__main__":
     print(adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity").decode())
+    sleep(5)  # The activity is launched before WebView finishes its cold start.
     w, h, initial, hp = verify("game", running)
     adb("shell", "input", "tap", int(w - h*.096), int(h*.084))
     verify("pause", lambda w, h, sky, red: sky < initial*.23 and red < hp*.25)
