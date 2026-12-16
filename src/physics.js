@@ -7,6 +7,14 @@ const Physics = (() => {
   const COLUMN_HEIGHT = 150;
   const EPSILON = 1e-6;
 
+  // Cut a fraction of the remaining rise on release. The cut fades out
+  // towards the apex, so a deliberate press clears a 100 px tier on touch.
+  function releaseJump(vy) {
+    if (vy >= 0) return vy;
+    const ascent = Math.min(1, -vy / JUMP_SPEED);
+    return vy * (1 - .25 * ascent ** 3);
+  }
+
   function approach(value, target, delta) {
     return value + Math.max(-delta, Math.min(target - value, delta));
   }
@@ -93,5 +101,5 @@ const Physics = (() => {
     return result;
   }
 
-  return { STEP, GRAVITY, JUMP_SPEED, STEP_HEIGHT, COLUMN_HEIGHT, approach, moveX, moveY, visible, ledge };
+  return { STEP, GRAVITY, JUMP_SPEED, STEP_HEIGHT, COLUMN_HEIGHT, releaseJump, approach, moveX, moveY, visible, ledge };
 })();

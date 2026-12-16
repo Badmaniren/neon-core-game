@@ -130,3 +130,53 @@ test('500 generated layouts reserve spawn, altar, exit and valid tier spacing', 
     }
   }
 });
+
+test('tap, deliberate touch press and full hold give increasing, bounded jumps', () => {
+  const heights = [];
+  for (const held of [0, 5, 10, 16, 24, 46]) {
+    const { WORLD: w, input, update, player: p, Physics } = game();
+    w.platforms.length = 3;
+    input.jumpBuffer = .16;
+    let peak = 0;
+    for (let i=0; i<120; i++) {
+      input.jumpHeld = i < held;
+      update(Physics.STEP);
+      peak = Math.max(peak, w.FLOOR_Y - p.y - p.h);
+    }
+    assert.ok(p.grounded);
+    assert.ok(!heights.length || heights.at(-1) < peak);
+    heights.push(peak);
+  }
+  assert.ok(heights[0] < 75 && heights[2] < 100);
+  assert.ok(heights[3] > 100 && heights[5] < 112);
+});
+
+test('a 133 ms press climbs both tiers and catches a column from either side', () => {
+  function press(g) {
+    g.input.jumpBuffer = .16;
+    for (let i=0; i<100; i++) {
+      g.input.jumpHeld = i < 16;
+      g.update(g.Physics.STEP);
+      if (g.player.grounded || g.player.ledgeGrab) break;
+    }
+  }
+  const g = game();
+  const first = g.WORLD.platforms[3];
+  const second = g.WORLD.platforms[4];
+  g.player.x = second.x + 8;
+  press(g);
+  assert.equal(g.player.y + g.player.h, first.y);
+  press(g);
+  assert.equal(g.player.y + g.player.h, second.y);
+  for (const dir of [-1, 1]) {
+    const c = game(.5);
+    const wall = c.WORLD.platforms[3];
+    c.player.x = dir === 1 ? wall.x - c.player.w : wall.x + wall.w;
+    c.input.x = dir;
+    press(c);
+    assert.equal(c.player.ledgeGrab?.dir, dir);
+    press(c);
+    assert.ok(c.player.grounded && !c.player.ledgeGrab);
+    assert.ok(dir === 1 ? c.player.x > wall.x + wall.w : c.player.x + c.player.w < wall.x);
+  }
+});

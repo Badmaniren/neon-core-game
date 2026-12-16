@@ -71,7 +71,7 @@ const Controls = (() => {
     knob.style.transform = `translate(calc(-50% + ${x * radius}px), calc(-50% + ${y * radius}px))`;
     input.x = Math.sign(x) * Math.max(0, Math.min(1, (Math.abs(x) - 0.16) / 0.67));
     // A diagonal run must not accidentally send the player through a platform.
-    const threshold = input.y === Math.sign(y) ? 0.49 : 0.64;
+    const threshold = input.y === Math.sign(y) ? 0.55 : y > 0 ? 0.77 : 0.67;
     input.y = Math.abs(y) >= threshold ? Math.sign(y) : 0;
   }
 

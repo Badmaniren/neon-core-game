@@ -152,3 +152,19 @@ test('a parry cannot turn into an automatic ledge catch', () => {
   assert.ok(p.parryWindow > 0);
   assert.equal(p.ledgeGrab, null);
 });
+
+test('a diagonal stick run stays on a platform until down is deliberate', () => {
+  const g = game();
+  const zone = g.document.getElementById('stick-zone');
+  const move = (x,y) => g.fire('pointermove', {pointerId:4, clientX:75+x, clientY:75+y});
+  zone.fire('pointerdown', {pointerId:4, clientX:75, clientY:75, button:0});
+  move(50,50);
+  assert.ok(g.input.x > .7);
+  assert.equal(g.input.y, 0);
+  move(30,60);
+  assert.equal(g.input.y, 1);
+  move(40,38);
+  assert.equal(g.input.y, 1);
+  move(50,25);
+  assert.equal(g.input.y, 0);
+});

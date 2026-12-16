@@ -223,7 +223,10 @@ function update(dt) {
   // 5. Гравитация и Wall-Slide
   if (player.dashTimer <= 0 || player.recoveryRoll) {
     let g = GRAVITY;
-    if (player.vy < 0 && player.variableJump && !input.jumpHeld) g *= 2.3;
+    if (player.variableJump && !input.jumpHeld) {
+      player.vy = Physics.releaseJump(player.vy);
+      player.variableJump = false;
+    }
     if (player.vy > 0) g *= 1.22;
     player.vy = Math.min(920, player.vy + g * dt);
 
