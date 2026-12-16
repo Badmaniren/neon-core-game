@@ -9,6 +9,10 @@ on:
         description: Publish a GitHub release as well as the APK artifact
         default: true
         type: boolean
+      test_device:
+        description: Run Chromium and Android 15 emulator checks before publishing
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -28,7 +32,7 @@ jobs:
 
       - name: Check gameplay before building
         run: |
-          for script in src/*.js tests/*.js; do node --check "$script"; done
+          for script in src/*.js tests/*.js tests/support/*.cjs scripts/*.cjs art/*.cjs; do node --check "$script"; done
           node --test
 
       - name: 3. Setup Java 21
@@ -37,18 +41,15 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Install pinned build tools
+        run: npm ci --ignore-scripts --no-fund --no-audit
+
+      - name: Browser smoke test
+        if: inputs.test_device
+        run: CHROMIUM_PATH="$(command -v google-chrome)" npm run smoke
+
       - name: 4. Generate Capacitor Android Project
-        run: |
-          mkdir -p www
-          cp -r index.html src www/
-
-          npm init -y
-          npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8
-
-          npx cap init "Ashen Blade" "com.arseniy.neoncore" --web-dir www
-          npx cap add android
-
-          sed -i 's/android:configChanges="/android:screenOrientation="sensorLandscape" android:configChanges="/g' android/app/src/main/AndroidManifest.xml
+        run: npm run android
 
       - name: 5. Build Debug APK via Gradle
         working-directory: ./android
@@ -58,6 +59,19 @@ jobs:
 
       - name: Verify web assets inside the APK
         run: python3 scripts/check-apk.py android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Launch and interact with the APK on Android 15
+        if: inputs.test_device
+        timeout-minutes: 12
+        run: bash scripts/emulator.sh android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Keep Android test screenshots
+        if: always() && inputs.test_device
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ashen-Blade-Android-test
+          path: test-results/*.png
+          if-no-files-found: ignore
 
       - name: 6. Upload APK to Artifacts
         uses: actions/upload-artifact@v4

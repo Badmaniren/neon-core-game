@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# A disposable Android 15 device for a manual GitHub Actions build.
+set -euo pipefail
+: "${ANDROID_HOME:?Android SDK required}"
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+export ANDROID_SERIAL=emulator-5554
+image='system-images;android-35;google_apis;x86_64'
+if [[ ! -w /dev/kvm ]]; then
+  sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+fi
+sdkmanager --install 'emulator' 'platform-tools' "$image" >/dev/null
+echo no | avdmanager create avd --name ashen --device pixel_5 --package "$image" >/dev/null
+adb start-server
+emulator -avd ashen -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot \
+  -gpu swiftshader_indirect -no-metrics -camera-back none -camera-front none > "$RUNNER_TEMP/avd.log" 2>&1 &
+emulator_pid=$!
+trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
+for i in {1..120}; do
+  if ! kill -0 "$emulator_pid"; then tail -40 "$RUNNER_TEMP/avd.log"; exit 1; fi
+  if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
+  sleep 2
+done
+if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" != 1 ]]; then
+  tail -40 "$RUNNER_TEMP/avd.log"
+  exit 1
+fi
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+adb shell wm size 720x1520
+adb shell wm density 320
+adb install -t "$1"
+python3 scripts/android-smoke.py

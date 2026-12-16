@@ -1,0 +1,21 @@
+{
+  "name": "ashen-blade",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "smoke": "node scripts/smoke.cjs",
+    "art": "node art/build.cjs && node art/sky.cjs && node art/city.cjs && node art/stage.cjs && node art/crest.cjs",
+    "android": "node scripts/copy-web.cjs && cap add android && node scripts/android.cjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/core": "8.7.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.1",
+    "playwright": "1.62.1"
+  }
+}

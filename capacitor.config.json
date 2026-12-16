@@ -1,0 +1,12 @@
+{
+  "appId": "com.arseniy.neoncore",
+  "appName": "Ashen Blade",
+  "webDir": "www",
+  "backgroundColor": "#100d1a",
+  "plugins": {
+    "SystemBars": {
+      "hidden": true,
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

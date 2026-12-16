@@ -61,8 +61,8 @@ kbd {
   display: flex;
   flex-flow: column;
   justify-content: space-between;
-  padding: max(.65rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-    max(.8rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  padding: max(.65rem, env(safe-area-inset-top), var(--safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right), var(--safe-area-inset-right, 0px))
+    max(.8rem, env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left), var(--safe-area-inset-left, 0px));
   pointer-events: none;
   background: linear-gradient(#0e081960, transparent 19%);
 }
@@ -350,8 +350,8 @@ kbd {
   justify-content: safe center;
   gap: 1rem;
   overflow-y: auto;
-  padding: max(.75rem, env(safe-area-inset-top)) max(1.1rem, env(safe-area-inset-right))
-    max(.75rem, env(safe-area-inset-bottom)) max(1.1rem, env(safe-area-inset-left));
+  padding: max(.75rem, env(safe-area-inset-top), var(--safe-area-inset-top, 0px)) max(1.1rem, env(safe-area-inset-right), var(--safe-area-inset-right, 0px))
+    max(.75rem, env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px)) max(1.1rem, env(safe-area-inset-left), var(--safe-area-inset-left, 0px));
   background: radial-gradient(ellipse at center, #291322b8, #0b0915f2 83%);
   backdrop-filter: blur(4px);
   text-align: center;
