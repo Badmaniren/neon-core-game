@@ -42,22 +42,35 @@ const Actors = (() => {
     ctx.fill();
   }
 
-  function slash(color, angle, length, turn, fade) {
-    // The crescent starts at the tip and narrows into the preceding pose.
+  function slash(rect, color, reach, turn, fade) {
+    if (rect.length < 8) return;
+    // Match the tip baked into this particular sprite. A longer relic
+    // reach gets a secondary arc, without detaching the main trail.
+    const x = rect[6] - 6, y = rect[7] + 33;
+    const angle = Math.atan2(y, x);
+    const radius = Math.hypot(x,y);
     ctx.save();
     ctx.globalAlpha *= fade;
+    ctx.beginPath();
+    ctx.rect(-160, -185, 320, 186);
+    ctx.clip();
     ctx.translate(6, -33);
-    ctx.fillStyle = color;
-    for (let pass = 0; pass < 2; pass++) {
-      const span = pass === 0 ? 1.9 : 1.36;
-      const radius = length - (pass === 0 ? 1 : 0);
+    function crescent(r, width, span, tint) {
+      ctx.fillStyle = tint;
       ctx.beginPath();
-      ctx.arc(0, 0, radius, angle, angle-turn*span, turn > 0);
-      ctx.quadraticCurveTo(cos(angle-turn*span*.5) * radius * 1.13,
-        sin(angle-turn*span*.5) * radius * 1.13, cos(angle)*(radius-7),sin(angle)*(radius-7));
+      ctx.arc(0, 0, r, angle, angle-turn*span, turn > 0);
+      const mid = angle-turn*span*.5;
+      const curve = (r-width) / cos(span*.5);
+      ctx.quadraticCurveTo(cos(mid)*curve,sin(mid)*curve,cos(angle)*(r-width),sin(angle)*(r-width));
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#fff8cc';
+    }
+    const span = turn === 1 ? 1.82 : min(1.82,max(.1,.52-angle));
+    crescent(radius+2, 7, span, color);
+    crescent(radius+2, 2.4, span*.82, '#fffbe1');
+    if (reach > radius + 16) {
+      ctx.globalAlpha *= .66;
+      crescent(reach-6,3,span*.84,color);
     }
     ctx.restore();
   }
@@ -117,10 +130,9 @@ const Actors = (() => {
       }
       if (p.invuln > 0 && p.invuln < .57 && sin(simulationTime*42) > 0) ctx.globalAlpha = .65;
       paint(rect,p.invuln > .62 ? '#ffc7afaa' : '');
-      if (action.startsWith('swing') && phase > .25 && phase < .68) {
+      if (action.startsWith('swing') && phase > .30 && phase < .68) {
         const turn = p.comboStep === 2 ? -1 : 1;
-        const reach = attackReach(p);
-        slash(p.swordColor, (phase-.42)*7.2*turn,reach,turn,min(1,(.68-phase)*4));
+        slash(rect,p.swordColor,attackReach(p),turn,min(1,(.68-phase)*4,(phase-.30)*10));
       }
       if (action === 'parry') {
         ctx.strokeStyle = '#cef5fa';
@@ -170,7 +182,7 @@ const Actors = (() => {
     const tell = action === 'windup';
     paint(rect, e.flashTimer > .052 ? '#ffefdac0' : tell && phase > .77 ? '#ff802078' : '');
     if (action === 'strike' && phase < .66) {
-      slash('#ff8840', phase*1.9-.3, ENEMY_STYLE[e.type].range/scale,1,1-phase);
+      slash(rect,'#ff8840',ENEMY_STYLE[e.type].range/scale,1,1-phase);
     }
     ctx.restore();
     if (tell) {

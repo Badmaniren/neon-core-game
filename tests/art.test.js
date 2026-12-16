@@ -36,6 +36,11 @@ test('every actor action has a complete sequence, valid pivots and bounded flash
         checkRect(set + '/' + action, size, frame);
         const [, , w, h, ox, oy] = frame;
         assert.ok(w <= 192 && h <= 192 && Number.isInteger(ox) && Number.isInteger(oy));
+        if (action.startsWith('swing') || (action === 'strike' && !set.endsWith('Bare'))) {
+          const [tx, ty] = frame.slice(6);
+          assert.ok(tx + ox >= 0 && tx + ox < w && ty + oy >= 0 && ty + oy < h, set + '/' + action);
+          if (set !== 'wraith') assert.ok(h - oy <= 5, set + ' strike clipping below the floor');
+        }
       }
     }
   }

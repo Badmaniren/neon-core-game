@@ -137,7 +137,15 @@ function actor(kind,action,t,gear='greatsword',disarmed=false) {
     g.path('ffd994',-11,5,-8,13,-6,9,-3,14,1,10);
   }
   if (hero) s.dot(sx+3,sy-5,'fff9ce');
-  return s.outline(ink).trim();
+  const image = s.outline(ink).trim();
+  // Bake the actual tip, relative to the feet, alongside contact frames.
+  // Both the hit and the painted trail will use this pose on slow displays.
+  if (!disarmed && (action.startsWith('swing') || action === 'strike')) {
+    const tip = {greatsword:[54,0], daggers:[28,0], hammer:[54,0], cleaver:[30,-8],
+      axe:[51,2], maul:[66,0], ghost:[33,0]}[gear];
+    image.tip = pen(s, ...q.hand, q.angle).point(...tip).map(Math.round);
+  }
+  return image;
 }
 
 module.exports=actor;
