@@ -34,7 +34,7 @@ jobs:
           cp -r index.html src www/
 
           npm init -y
-          npm install @capacitor/core@latest @capacitor/cli@latest @capacitor/android@latest
+          npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8
 
           npx cap init "Neon Core" "com.arseniy.neoncore" --web-dir www
           npx cap add android

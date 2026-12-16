@@ -226,6 +226,7 @@ window.generateRoom = function(num, player) {
   W.particles = [];
   W.bloodStains = [];
   W.lightningBolts = [];
+  W.floatTexts = [];
   W.bgPillars = [];
   W.torches = [];
   W.chains = [];
@@ -254,9 +255,13 @@ window.generateRoom = function(num, player) {
     createHangingChain(x + 105, 10, 8 + (x % 4));
   }
 
+  // При vy = -575 и g = 1520 полный прыжок даёт минимум 108 px.
+  // Для захвата колонны достаточно поднять плечи (50 px над ступнями).
+  const stepHeight = 100;
+  const columnHeight = 150;
   if (isBossRoom) {
-    W.platforms.push({ x: 180, y: fy - 120, w: 192, h: 22, type: 'plat' });
-    W.platforms.push({ x: W.roomWidth - 372, y: fy - 120, w: 192, h: 22, type: 'plat' });
+    W.platforms.push({ x: 180, y: fy - stepHeight, w: 192, h: 22, type: 'plat' });
+    W.platforms.push({ x: W.roomWidth - 372, y: fy - stepHeight, w: 192, h: 22, type: 'plat' });
     W.chandeliers.push({ x: 450, y: fy - 245, anchorY: 10, vy: 0, state: 'hanging' });
     W.chandeliers.push({ x: W.roomWidth - 450, y: fy - 245, anchorY: 10, vy: 0, state: 'hanging' });
     W.barrels.push({ x: 240, y: fy - 32, w: 26, h: 32, hp: 1 });
@@ -269,30 +274,30 @@ window.generateRoom = function(num, player) {
     while (cursorX < W.roomWidth - 380) {
       // ГАРАНТИЯ ЧИСТОГО АЛТАРЯ: если секция попадает на зону Алтаря (shrineX ± 130), пропускаем стены!
       if (Math.abs(cursorX + 100 - shrineX) < 150) {
-        W.platforms.push({ x: shrineX - 96, y: fy - 145, w: 192, h: 22, type: 'plat' });
+        W.platforms.push({ x: shrineX - 96, y: fy - stepHeight, w: 192, h: 22, type: 'plat' });
         cursorX = shrineX + 150;
         continue;
       }
 
       const pat = Math.floor(Math.random() * 3);
       if (pat === 0) {
-        W.platforms.push({ x: cursorX, y: fy - 115, w: 192, h: 22, type: 'plat' });
-        W.platforms.push({ x: cursorX + 96, y: fy - 225, w: 160, h: 22, type: 'plat' });
+        W.platforms.push({ x: cursorX, y: fy - stepHeight, w: 192, h: 22, type: 'plat' });
+        W.platforms.push({ x: cursorX + 96, y: fy - 2 * stepHeight, w: 160, h: 22, type: 'plat' });
         W.chandeliers.push({ x: cursorX + 95, y: fy - 270, anchorY: 10, vy: 0, state: 'hanging' });
-        W.enemies.push(createEnemyObj( randomType(), cursorX + 80, fy - 115, num ));
+        W.enemies.push(createEnemyObj( randomType(), cursorX + 80, fy - stepHeight, num ));
         W.barrels.push({ x: cursorX + 20, y: fy - 32, w: 26, h: 32, hp: 1 });
         cursorX += 350;
       } else if (pat === 1) {
         // Колонна для Wall-Jump, Сальто от стены и Ledge-Grab!
-        W.platforms.push({ x: cursorX + 32, y: fy - 200, w: 48, h: 200, type: 'wall' });
-        W.platforms.push({ x: cursorX + 144, y: fy - 180, w: 176, h: 22, type: 'plat' });
-        W.enemies.push(createEnemyObj( randomType(), cursorX + 205, fy - 180, num ));
-        W.barrels.push({ x: cursorX + 165, y: fy - 180 - 32, w: 26, h: 32, hp: 1 });
+        W.platforms.push({ x: cursorX + 32, y: fy - columnHeight, w: 48, h: columnHeight, type: 'wall' });
+        W.platforms.push({ x: cursorX + 144, y: fy - stepHeight, w: 176, h: 22, type: 'plat' });
+        W.enemies.push(createEnemyObj( randomType(), cursorX + 205, fy - stepHeight, num ));
+        W.barrels.push({ x: cursorX + 165, y: fy - stepHeight - 32, w: 26, h: 32, hp: 1 });
         cursorX += 380;
       } else {
-        W.platforms.push({ x: cursorX, y: fy - 130, w: 256, h: 22, type: 'plat' });
+        W.platforms.push({ x: cursorX, y: fy - stepHeight, w: 256, h: 22, type: 'plat' });
         W.chandeliers.push({ x: cursorX + 128, y: fy - 265, anchorY: 10, vy: 0, state: 'hanging' });
-        W.enemies.push(createEnemyObj( randomType(), cursorX + 110, fy - 130, num ));
+        W.enemies.push(createEnemyObj( randomType(), cursorX + 110, fy - stepHeight, num ));
         W.enemies.push(createEnemyObj( randomType(), cursorX + 160, fy, num ));
         cursorX += 360;
       }
@@ -302,14 +307,7 @@ window.generateRoom = function(num, player) {
 
   if (player) {
     player.x = 110;
-    player.y = fy - player.h - 4;
-    player.vx = 0; player.vy = 0;
-    player.grounded = true;
-    player.downSmash = false;
-    player.ledgeGrab = null;
-    player.offBalanceTimer = 0;
-    player.knockdown = false;
-    player.flipAngle = 0;
+    player.y = fy - player.h;
     if (window.resetScarf) window.resetScarf();
   }
 };
