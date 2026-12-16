@@ -208,15 +208,17 @@ const Actors = (() => {
   }
 
   function debris(c) {
+    const part = c.kind === 'skull' ? 'helm' : c.kind === 'upperBody' ? 'plate' : 'greave';
+    const [x,y,w,h] = STONE[c.enemyType + part];
+    const scale = c.enemyType === 'boss' ? .92 : .69;
+    // Settle on the supporting surface even at an oblique rest angle.
+    const extent = (Math.abs(sin(c.rot))*w + Math.abs(cos(c.rot))*h) * scale/2;
     ctx.save();
-    ctx.translate(round(c.x),round(c.y));
+    ctx.translate(round(c.x),round(c.grounded ? c.y+7-extent : c.y));
     ctx.rotate(c.rot);
-    ctx.globalAlpha = Math.min(1,c.life ?? 1);
-    const [x,y,w,h,ox,oy] = frame(c.enemyType || 'stalker', 'idle', 0);
-    const skull = c.kind==='skull', upper = c.kind==='upperBody';
-    const cut = skull ? 55 : upper ? 42 : 14;
-    const size = skull ? 10 : upper ? 16 : 11;
-    ctx.drawImage(sheet,x+ox-size,y+oy-cut-size,size*2,size*2,-size,-size,size*2,size*2);
+    ctx.scale(scale,scale);
+    ctx.globalAlpha = Math.min(c.grounded ? .77 : 1,c.life ?? 1);
+    ctx.drawImage(Assets.images.stone,x,y,w,h,-w/2,-h/2,w,h);
     ctx.restore();
   }
   return {knight,enemy,debris};

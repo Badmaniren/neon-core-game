@@ -1,7 +1,8 @@
 const weapon = require('./arms.cjs');
 const { Surface, pen } = require('./raster.cjs');
 const { int, random, tone } = require('./sky.cjs');
-const { ink, bronze:a, steel, red } = require('./armor.cjs');
+const { ink, bronze:a, steel, red, families, leg, shoulderPlate } = require('./armor.cjs');
+const head = require('./heads.cjs');
 const { max, min, round, sin, cos, abs, PI } = Math;
 const rock=['0d0c1b','19172a','282338','40354e','64536a','977876','daa078','ffdc99'];
 const atlas=new Surface(1024,1184);
@@ -403,6 +404,33 @@ function lampPost() {
   tile('post',s);
 }
 
+// Loose armour has its own silhouette. Cutting rectangles out of a
+// standing pose used to leave pieces of the background arm and weapon.
+function fragments(kind) {
+  const f = families[kind];
+  for (const part of ['helm','plate','greave']) {
+    const s = new Surface(88,88,44,44);
+    if (part === 'helm') {
+      head(s,kind,0,0,.21);
+    } else if (part === 'plate') {
+      const m=f.cloth;
+      s.poly(m[1],-22,11,-17,2,-13,-11,11,-6,13,8,6,13,1,9,-8,15,-7,9);
+      s.poly(m[2],-20,9,-10,-7,9,-5,1,8,-6,12,-1,2,-9,6,-7,1);
+      s.path(m[3],-16,5,-9,-2,4,5,10,-5);
+      shoulderPlate(s,2,-2,f,kind);
+      s.line(-10,-8,10,-8,f.accent[3]);
+    } else if (kind==='wraith') {
+      for(let i=0;i<4;i++) {
+        const x=-11+i*6, y=i%2?2:-6;
+        s.poly(f.plate[1],x,y-3,x+6,y+1,x+5,y+9,x-3,y+5);
+        s.path(f.plate[3],x+1,y,x+6,y+1,x+2,y+5);
+        s.dot(x+1,y,f.plate[5]);
+      }
+    } else leg(s,[-9,-6],[6,8],f,false,kind);
+    tile(kind+part,s.outline(ink).trim());
+  }
+}
+
 floorTile();
 for(const width of [160,176,192,256])platform(width);
 column();
@@ -410,6 +438,7 @@ barrel();
 gateway();
 shrine();
 rail();
+for (const kind of ['stalker','warden','wraith','boss']) fragments(kind);
 arch();
 edge();
 brazier();

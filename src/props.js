@@ -92,7 +92,7 @@ function updateProps(dt, pxCenter, pyCenter) {
 
   for (let i = WORLD.corpses.length - 1; i >= 0; i--) {
     const c = WORLD.corpses[i];
-    c.life = (c.life ?? 7) - dt;
+    c.life = (c.life ?? 4) - dt;
     if (c.life <= 0) {
       WORLD.corpses.splice(i, 1);
       continue;
