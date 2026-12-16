@@ -30,7 +30,8 @@ function element() {
       contains: c => classes.has(c)
     },
     children: [],
-    appendChild(child) { this.children.push(child); },
+    appendChild(child) { child.parentNode = this; this.children.push(child); },
+    click() { this.onclick?.(); },
     getContext: () => ({}),
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 150, height: 150 }),
     setPointerCapture() {}, setAttribute() {}, focus() {}

@@ -18,83 +18,6 @@ let hitstopTimer = 0;
 const cam = { x: 0, y: 0, shake: 0 };
 
 // =====================================================
-// 1. ВВОД
-// =====================================================
-const input = {
-  x: 0, y: 0,
-  jumpHeld: false,
-  jumpBuffer: 0,
-  atkPressed: false,
-  dashPressed: false,
-  parryPressed: false,
-  usePressed: false
-};
-
-const stickZone = document.getElementById('stick-zone');
-const stickKnob = document.getElementById('stick-knob');
-let stickTouchId = null;
-
-stickZone.addEventListener('pointerdown', (e) => { stickTouchId = e.pointerId; updateStick(e); });
-window.addEventListener('pointermove', (e) => { if (e.pointerId === stickTouchId) updateStick(e); });
-function resetStick() {
-  stickTouchId = null;
-  input.x = input.y = 0;
-  stickKnob.style.transform = `translate(-50%, -50%)`;
-}
-function releaseStick(e) {
-  if (e.pointerId === stickTouchId) resetStick();
-}
-window.addEventListener('pointerup', releaseStick);
-window.addEventListener('pointercancel', releaseStick);
-
-function updateStick(e) {
-  const rect = stickZone.getBoundingClientRect();
-  const dx = e.clientX - (rect.left + rect.width / 2);
-  const dy = e.clientY - (rect.top + rect.height / 2);
-  const maxR = 46;
-  const clamped = Math.min(Math.hypot(dx, dy), maxR);
-  const ang = Math.atan2(dy, dx);
-  const kx = Math.cos(ang) * clamped, ky = Math.sin(ang) * clamped;
-  stickKnob.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
-  const nx = kx / maxR, ny = ky / maxR;
-  input.x = Math.abs(nx) > 0.16 ? Math.sign(nx) * Math.min(1, (Math.abs(nx) - 0.14) / 0.7) : 0;
-  input.y = Math.abs(ny) > 0.42 ? Math.sign(ny) : 0;
-}
-
-function bindBtn(id, onDown, onUp) {
-  const el = document.getElementById(id);
-  el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.classList.add('pressed'); onDown(); });
-  const end = () => { el.classList.remove('pressed'); if (onUp) onUp(); };
-  el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', end);
-  el.addEventListener('pointerleave', end);
-}
-
-bindBtn('btn-jmp', () => { input.jumpHeld = true; input.jumpBuffer = 0.16; }, () => { input.jumpHeld = false; });
-bindBtn('btn-atk', () => { input.atkPressed = true; });
-bindBtn('btn-dash', () => { input.dashPressed = true; });
-bindBtn('btn-parry', () => { input.parryPressed = true; });
-bindBtn('btn-use', () => { input.usePressed = true; });
-
-window.addEventListener('keydown', (e) => {
-  if (e.repeat) return;
-  if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.x = -1;
-  if (e.code === 'KeyD' || e.code === 'ArrowRight') input.x = 1;
-  if (e.code === 'KeyS' || e.code === 'ArrowDown') input.y = 1;
-  if (e.code === 'Space' || e.code === 'KeyW') { input.jumpBuffer = 0.16; input.jumpHeld = true; }
-  if (e.code === 'KeyJ') input.atkPressed = true;
-  if (e.code === 'KeyK') input.parryPressed = true;
-  if (e.code === 'ShiftLeft' || e.code === 'KeyL') input.dashPressed = true;
-  if (e.code === 'KeyE') input.usePressed = true;
-});
-window.addEventListener('keyup', (e) => {
-  if (e.code === 'KeyA' || e.code === 'ArrowLeft') if (input.x < 0) input.x = 0;
-  if (e.code === 'KeyD' || e.code === 'ArrowRight') if (input.x > 0) input.x = 0;
-  if (e.code === 'KeyS' || e.code === 'ArrowDown') input.y = 0;
-  if (e.code === 'Space' || e.code === 'KeyW') input.jumpHeld = false;
-});
-
-// =====================================================
 // 2. ИГРОК (КРУПНЫЙ 14-СУСТАВНЫЙ СКЕЛЕТ, САЛЬТО, ЗАНОС)
 // =====================================================
 const newRun = () => ({
@@ -138,6 +61,8 @@ const newPlayerState = () => ({
   atkCdMax: 0.3,
   downSmash: false,
   dashTimer: 0,
+  dashDuration: 0.22,
+  recoveryRoll: false,
   dashCd: 0,
   dashCdMax: 0.62,
   parryWindow: 0,
@@ -169,294 +94,32 @@ function rectOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
 }
 
 // =====================================================
-// 3. ЧЕСТНАЯ БИОМЕХАНИЧЕСКАЯ БОЁВКА И РАСЧЛЕНЁНКА (GORE ENGINE)
-// =====================================================
-function startAttackSwing() {
-  if (!player.grounded && input.y > 0.4) {
-    player.downSmash = true;
-    player.vy = 730;
-    player.atkTimer = 0.38;
-    player.atkDuration = 0.38;
-    player.atkCd = 0.45 * player.atkSpeedMult;
-    player.atkCdMax = player.atkCd;
-    sfx.slash(3);
-    return;
-  }
-
-  if (player.comboWindow > 0 && player.comboStep < 3) {
-    player.comboStep++;
-  } else {
-    player.comboStep = 1;
-  }
-
-  const isFinisher = player.comboStep === 3;
-  const isHammer = player.weaponType === 'hammer';
-  const isDaggers = player.weaponType === 'daggers';
-
-  player.atkDuration = (isFinisher ? (isHammer ? 0.42 : 0.34) : (isDaggers ? 0.16 : 0.24)) * player.atkSpeedMult;
-  player.atkTimer = player.atkDuration;
-  player.atkHitChecked = false; // Сам урон нанесётся в фазе разгибания локтя (когда клинок летит в цель!)
-  player.atkCd = (isFinisher ? 0.58 : (player.comboStep === 2 ? 0.30 : 0.26)) * player.atkSpeedMult;
-  player.atkCdMax = player.atkCd;
-  player.comboWindow = isFinisher ? 0 : 0.78;
-
-  const lunge = isFinisher ? (isHammer ? 350 : 290) : (isDaggers ? 210 : 165);
-  player.vx = player.facing * lunge;
-  sfx.slash(player.comboStep, isDaggers ? 1.4 : (isHammer ? 0.72 : 1.0));
-}
-
-// Вызывается в пиковой фазе удара (когда рука с оружием реально рассекает воздух перед собой)
-function executeWeaponImpact() {
-  player.atkHitChecked = true;
-  const isFinisher = player.comboStep === 3;
-  const isHammer = player.weaponType === 'hammer';
-  const isDaggers = player.weaponType === 'daggers';
-
-  const reach = (isHammer ? 76 : (isDaggers ? 48 : 70)) + (isFinisher ? 16 : 0) + player.rangeBonus;
-  const pxCenter = player.x + player.w / 2;
-  const pyCenter = player.y + player.h / 2;
-  const hitX = player.facing === 1 ? pxCenter : pxCenter - reach;
-  // Высота удара зависит от шага комбо: 1 — в живот/грудь, 2 — снизу вверх в голову, 3 — сверху вниз!
-  const hitY = player.y + (player.comboStep === 1 ? 18 : (player.comboStep === 2 ? -4 : 6));
-  const hitW = reach;
-  const hitH = player.h - 6;
-
-  let hitAnything = false;
-
-  // 1. Звон цепей от удара клинком
-  WORLD.chains.forEach(ch => {
-    ch.nodes.forEach(n => {
-      if (Math.hypot(n.x - pxCenter, n.y - pyCenter) < reach + 15) {
-        n.vx += player.facing * 260;
-        sfx.chainClink();
-      }
-    });
-  });
-
-  // 2. Перерубание цепей люстр
-  WORLD.chandeliers.forEach(c => {
-    if (c.state === 'hanging' && Math.abs(c.x - (pxCenter + player.facing * 32)) < 58 && pyCenter < c.y + 52) {
-      c.state = 'falling'; c.vy = 60;
-      hitAnything = true;
-      sfx.parryClang();
-      spawnParticles(c.x, c.y - 20, '#ffbe42', 14, 220);
-      addFloatText(c.x, c.y - 25, 'ЦЕПЬ ПЕРЕРУБЛЕНА!', '#ffbe42', true);
-    }
-  });
-
-  // 3. Разрушение бочек
-  for (let i = WORLD.barrels.length - 1; i >= 0; i--) {
-    const b = WORLD.barrels[i];
-    if (rectOverlap(hitX, hitY, hitW, hitH, b.x, b.y, b.w, b.h)) {
-      hitAnything = true;
-      breakBarrel(i);
-    }
-  }
-
-  // 4. АНАТОМИЧЕСКОЕ ПОПАДАНИЕ ПО ВРАГАМ (РАНЫ, КИШКИ, ПЕРЕЛОМЫ НОГ, ОТРУБАНИЕ)
-  WORLD.enemies.forEach(e => {
-    if (e.hp <= 0) return;
-    const exCenter = e.x + e.w / 2, eyCenter = e.y + e.h / 2;
-    if (rectOverlap(hitX, hitY, hitW, hitH, e.x, e.y, e.w, e.h) &&
-        hasLineOfSight(pxCenter, pyCenter, exCenter, eyCenter)) {
-      hitAnything = true;
-      const stunnedBonus = (e.state === 'stunned' || e.legBroken) ? 1.6 : 1.0;
-      const isCrit = isFinisher || e.state === 'stunned' || Math.random() < player.critChance;
-      const dmg = Math.round(player.dmg * (isFinisher ? 1.5 : 1.0) * (isCrit ? 1.65 : 1.0) * stunnedBonus);
-
-      // Локальная точка раны на теле врага
-      const relX = (Math.random() - 0.5) * (e.w * 0.45);
-      const relY = player.comboStep === 1 ? 6 : (player.comboStep === 2 ? -10 : 12);
-      if (e.wounds.length < 6) {
-        e.wounds.push({ rx: relX, ry: relY, type: isHammer ? 'crush' : 'cut' });
-      }
-
-      // ЭФФЕКТЫ ПО ТИПУ ОРУЖИЯ:
-      if (isHammer) {
-        // МОЛОТ: Дробит ноги, выбивает оружие и швыряет врагов через зал!
-        const knockForce = isFinisher ? 560 : 340;
-        applyAnatomyDamage(e, dmg, player.facing * knockForce, isCrit, 'hammer');
-
-        // Перелом ноги (враг падает и ползёт!)
-        if (!e.legBroken && e.type !== 'wraith' && e.type !== 'boss' && (isFinisher || e.hp < e.maxHp * 0.6)) {
-          e.legBroken = true;
-          sfx.boneSnap();
-          addFloatText(exCenter, e.y - 22, 'ПЕРЕЛОМ НОГИ!', '#ff9d2e', true);
-          // Оторванная голень отлетает в сторону
-          WORLD.corpses.push({
-            x: exCenter, y: e.y + e.h - 10,
-            vx: player.facing * 260, vy: -190,
-            rot: 0, vrot: 12,
-            kind: 'leg', color: '#ede0c8'
-          });
-        }
-        // Выбивание оружия из рук врага!
-        if (!e.disarmed && e.type !== 'wraith' && e.type !== 'boss' && Math.random() < 0.55) {
-          e.disarmed = true;
-          sfx.parryClang();
-          addFloatText(exCenter, e.y - 36, 'ОРУЖИЕ ВЫБИТО!', '#ffd269', false);
-          WORLD.droppedWeapons.push({
-            x: exCenter, y: eyCenter,
-            vx: player.facing * (180 + Math.random() * 140),
-            vy: -260,
-            rot: 0,
-            ownerType: e.type
-          });
-        }
-      } else if (isDaggers) {
-        // КИНЖАЛЫ: Вспарывают живот, выпускают кишки и вешают кровотечение!
-        applyAnatomyDamage(e, dmg, player.facing * 140, isCrit, 'daggers');
-        e.bleedTimer = 3.5;
-        if (!e.gutsSpilled && e.type !== 'wraith' && (isCrit || e.hp < e.maxHp * 0.55)) {
-          spillEnemyGuts(e);
-        }
-      } else {
-        // МЕЧ (КЛЕЙМОР): Рассекает плоть, вспарывает живот и РАЗРУБАЕТ ПОПОЛАМ при добивании!
-        applyAnatomyDamage(e, dmg, player.facing * (isFinisher ? 340 : 210), isCrit, 'greatsword');
-        if (!e.gutsSpilled && e.type !== 'wraith' && player.comboStep === 1 && e.hp < e.maxHp * 0.5) {
-          spillEnemyGuts(e);
-        }
-      }
-
-      if ((isFinisher || e.state === 'stunned') && player.chainLightning) {
-        triggerChainLightning(e, Math.round(dmg * 0.65));
-      }
-    }
-  });
-
-  if (hitAnything) {
-    hitstopTimer = isFinisher ? 0.07 : 0.035;
-    cam.shake = isFinisher ? 10 : 4.5;
-    if (navigator.vibrate) navigator.vibrate(isFinisher ? 40 : 16);
-  } else if (isFinisher && !isDaggers && !player.noOverswing && player.grounded) {
-    // ПРОМАХ ТЯЖЁЛЫМ УДАРОМ -> МЕЧ ИЛИ МОЛОТ ТЯНЕТ ЗА СОБОЙ И ВАЛИТ НА КОЛЕНО!
-    player.offBalanceTimer = isHammer ? 0.60 : 0.42;
-    player.vx = player.facing * (isHammer ? 420 : 340);
-    player.atkCd = 0.72;
-    player.atkCdMax = 0.72;
-    cam.shake = 5;
-    spawnParticles(pxCenter, player.y + player.h, '#9296a0', 9, 150, 300);
-    addFloatText(pxCenter, player.y - 18, 'ПЕРЕВЕС ОРУЖИЯ!', '#ffae38', false);
-  }
-}
-
-function spillEnemyGuts(e) {
-  e.gutsSpilled = true;
-  e.gutNodes = [];
-  for (let i = 0; i < 5; i++) {
-    e.gutNodes.push({ x: e.x + e.w / 2, y: e.y + e.h * 0.55 + i * 5, vx: (Math.random() - 0.5) * 90 });
-  }
-  spawnParticles(e.x + e.w / 2, e.y + e.h * 0.55, '#d46a7e', 14, 210);
-  addFloatText(e.x + e.w / 2, e.y - 20, 'ВСПОРОТ ЖИВОТ!', '#e03448', true);
-}
-
-function applyAnatomyDamage(e, dmg, knockVx, isCrit, weaponKind) {
-  if (e.hp <= 0) return;
-  e.hp -= dmg;
-  e.vx = e.type === 'boss' ? knockVx * 0.35 : knockVx;
-  e.vy = weaponKind === 'hammer' ? -220 : (e.type === 'boss' ? -50 : -125);
-  e.flashTimer = 0.11;
-  if (e.state !== 'stunned' && e.type !== 'boss') {
-    e.state = 'stagger';
-    e.timer = weaponKind === 'hammer' ? 0.42 : 0.25;
-  }
-
-  sfx.goreHit(weaponKind === 'hammer' || isCrit);
-  spawnParticles(e.x + e.w / 2, e.y + e.h / 2, '#e03448', isCrit ? 18 : 10, 270);
-  addFloatText(e.x + e.w / 2, e.y - 8, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? '#ffbe42' : '#f5efe6', isCrit);
-
-  if (WORLD.bloodStains.length < 75) {
-    WORLD.bloodStains.push({ x: e.x + Math.random() * e.w, y: WORLD.FLOOR_Y, w: 8 + Math.random() * 14 });
-  }
-
-  if (e.hp <= 0) finishEnemy(e, knockVx, weaponKind);
-}
-
-function finishEnemy(e, knockVx, weaponKind) {
-  if (e.deathHandled) return;
-  e.deathHandled = true;
-  e.hp = 0;
-  const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
-  const dir = Math.sign(knockVx) || player.facing;
-  spawnParticles(cx, cy, '#9e1b28', 28, 340);
-
-  if (weaponKind === 'greatsword' || weaponKind === 'daggers') {
-    // МЕЧ / КИНЖАЛЫ -> РАЗРУБАНИЕ ТЕЛА ПОПОЛАМ (Верхняя половина и таз с ногами разлетаются!)
-    addFloatText(cx, e.y - 24, 'РАЗРУБЛЕН ПОПОЛАМ!', '#ff2a4b', true);
-    WORLD.corpses.push({
-      x: cx, y: e.y + 16,
-      vx: dir * (240 + Math.random() * 120), vy: -290,
-      rot: 0, vrot: dir * 11,
-      kind: 'upperBody', enemyType: e.type
-    });
-    WORLD.corpses.push({
-      x: cx, y: e.y + e.h - 16,
-      vx: -dir * 90, vy: -110,
-      rot: 0, vrot: -dir * 5,
-      kind: 'lowerLegs', enemyType: e.type
-    });
-  } else if (weaponKind === 'hammer') {
-    // МОЛОТ -> РАЗМОЗЖЕНИЕ В КАШУ ИЗ КОСТЕЙ И ОСКОЛКОВ БРОНИ!
-    sfx.boneSnap();
-    addFloatText(cx, e.y - 24, 'РАЗМОЗЖЁН!', '#ff9d2e', true);
-    spawnParticles(cx, cy, '#ede0c8', 20, 380);
-    spawnParticles(cx, cy, '#d46a7e', 18, 320);
-    WORLD.corpses.push({
-      x: cx, y: e.y + 10,
-      vx: dir * 420, vy: -340,
-      rot: 0, vrot: dir * 18,
-      kind: 'skull', enemyType: e.type
-    });
-  }
-
-  player.souls += e.type === 'boss' ? 120 : (e.type === 'warden' ? 25 : 12);
-  if (player.vampOnKill > 0) {
-    player.hp = Math.min(player.maxHp, player.hp + player.vampOnKill);
-    addFloatText(player.x, player.y - 12, `+${player.vampOnKill} HP`, '#68e09c');
-  }
-}
-
-function breakBarrel(idx) {
-  const b = WORLD.barrels[idx];
-  sfx.woodBreak();
-  spawnParticles(b.x + 12, b.y + 14, '#825836', 16, 260);
-  const isHeal = Math.random() < 0.45;
-  WORLD.lootOrbs.push({
-    x: b.x + 12, y: b.y + 10,
-    vx: (Math.random() - 0.5) * 140, vy: -220,
-    type: isHeal ? 'hp' : 'soul',
-    val: isHeal ? 20 : 15
-  });
-  WORLD.barrels.splice(idx, 1);
-}
-
-function triggerChainLightning(sourceEnemy, boltDmg) {
-  const sx = sourceEnemy.x + sourceEnemy.w / 2, sy = sourceEnemy.y + sourceEnemy.h / 2;
-  spawnLightningBolt(player.x + player.w / 2, player.y + 24, sx, sy);
-  WORLD.enemies.forEach(other => {
-    if (other !== sourceEnemy && other.hp > 0) {
-      const ox = other.x + other.w / 2, oy = other.y + other.h / 2;
-      if (Math.hypot(ox - sx, oy - sy) < 260) {
-        spawnLightningBolt(sx, sy, ox, oy);
-        applyAnatomyDamage(other, boltDmg, Math.sign(ox - sx) * 180, false, 'greatsword');
-      }
-    }
-  });
-}
-
 const relicModal = document.getElementById('relic-modal');
 const cardsContainer = document.getElementById('cards-container');
 let pausedForModal = false;
+let paused = false;
+
+function pauseGame(value = !paused) {
+  Controls.clear();
+  if (pausedForModal || value === paused) return;
+  paused = value;
+  document.getElementById('pause-modal').hidden = !paused;
+  if (paused) document.getElementById('btn-resume').focus();
+  accumulator = 0;
+  prev = performance.now();
+}
 
 function openRelicModal() {
+  Controls.clear();
   pausedForModal = true;
   cardsContainer.innerHTML = '';
   const shuffled = [...RELIC_POOL].sort(() => Math.random() - 0.5).slice(0, 3);
   shuffled.forEach(rel => {
-    const card = document.createElement('div');
+    const card = document.createElement('button');
     card.className = 'relic-card';
     card.innerHTML = `<h4>${rel.name}</h4><p>${rel.desc}</p>`;
     card.onclick = () => {
+      if (!pausedForModal || WORLD.shrine.used || card.parentNode !== cardsContainer) return;
       rel.apply(player);
       player.relics.push(rel.name);
       WORLD.shrine.used = true;
@@ -468,13 +131,14 @@ function openRelicModal() {
     cardsContainer.appendChild(card);
   });
   relicModal.style.display = 'flex';
+  cardsContainer.children[0].focus();
 }
 
 // =====================================================
 // 4. ФИЗИКА ДВИЖЕНИЯ: НАСТОЯЩИЙ ТОРМОЗНОЙ ПУТЬ, САЛЬТО И LEDGE-GRAB
 // =====================================================
 function update(dt) {
-  if (pendingRoom !== null || pausedForModal) return;
+  if (pendingRoom !== null || pausedForModal || paused) return;
   if (hitstopTimer > 0) { hitstopTimer -= dt; return; }
   simulationTime += dt;
 
@@ -489,6 +153,7 @@ function update(dt) {
   if (player.dashTimer > 0) {
     player.dashTimer -= dt;
     if (player.dashTimer <= 0) {
+      player.recoveryRoll = false;
       // Do not carry the full roll impulse into walking or air control.
       player.vx = Math.sign(player.vx) * Math.min(Math.abs(player.vx), player.moveSpeed * Math.abs(input.x));
       player.flipAngle = 0;
@@ -500,15 +165,6 @@ function update(dt) {
   if (player.invuln > 0) player.invuln -= dt;
   if (player.skidTimer > 0) player.skidTimer -= dt;
   if (player.offBalanceTimer > 0) player.offBalanceTimer -= dt;
-
-  // Таймер удара и проверка момента столкновения клинка с врагом (в середине взмаха!)
-  if (player.atkTimer > 0) {
-    player.atkTimer -= dt;
-    const progress = 1 - (player.atkTimer / player.atkDuration);
-    if (!player.atkHitChecked && !player.downSmash && progress >= 0.42) {
-      executeWeaponImpact();
-    }
-  }
 
   player.squashY += (1.0 - player.squashY) * Math.min(1, dt * 16);
 
@@ -531,83 +187,13 @@ function update(dt) {
       player.grabCooldown = 0.35;
       sfx.jump();
     }
-    input.jumpBuffer = 0;
+    input.jumpBuffer = input.attackBuffer = 0;
     input.dashPressed = input.atkPressed = input.parryPressed = false;
     updateWorldEntities(dt);
     return;
   }
 
-  // Б) СБИТ С НОГ + СКИЛЛОВЫЙ ТЕХ-КУВЫРОК
-  if (player.knockdown) {
-    player.knockdownTimer -= dt;
-    if (input.dashPressed && player.dashCd <= 0) {
-      input.dashPressed = false;
-      player.knockdown = false;
-      player.dashTimer = 0.24;
-      player.dashCd = player.dashCdMax * 0.5;
-      player.invuln = 0.35;
-      player.vy = -190;
-      player.vx = player.facing * 520;
-      player.flipAngle = 0;
-      sfx.dash();
-      addFloatText(player.x + player.w / 2, player.y - 18, 'ТЕХ-КУВЫРОК!', '#00f3ff', true);
-    } else if (player.knockdownTimer <= 0 && player.grounded) {
-      player.knockdown = false;
-      player.squashY = 0.72;
-    }
-  }
-
-  // 1. Парирование
-  if (input.parryPressed && player.parryCd <= 0 && player.dashTimer <= 0 && !player.knockdown && player.offBalanceTimer <= 0) {
-    player.parryWindow = 0.28;
-    player.parryCd = player.parryCdMax;
-    player.vx *= 0.2;
-    sfx.slash(1);
-  }
-  input.parryPressed = false;
-
-  // 2. Рывок / Акробатический кувырок
-  if (input.dashPressed && player.dashCd <= 0 && player.dashTimer <= 0 && !player.knockdown) {
-    player.dashTimer = 0.22;
-    player.dashCd = player.dashCdMax;
-    player.invuln = 0.28;
-    player.offBalanceTimer = 0;
-    player.skidTimer = 0;
-    player.downSmash = false;
-    player.flipAngle = 0;
-    if (input.x !== 0) player.facing = Math.sign(input.x);
-    player.vx = player.facing * 680;
-    player.vy = 0;
-    sfx.dash();
-    spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#c4a46c', 10, 160, 0);
-  }
-  input.dashPressed = false;
-
-  if (player.dashTimer > 0) {
-    input.jumpBuffer = 0;
-    player.isWallFlipping = false;
-    player.climbing = false;
-    player.flipAngle += dt * 29;
-    for (let i = WORLD.barrels.length - 1; i >= 0; i--) {
-      const b = WORLD.barrels[i];
-      if (rectOverlap(player.x, player.y, player.w, player.h, b.x, b.y, b.w, b.h)) breakBarrel(i);
-    }
-  }
-
-  // Вращение в воздухе при сальто от стены!
-  if (player.isWallFlipping) {
-    player.flipAngle += dt * 19;
-    if (player.flipAngle >= Math.PI * 2 || player.grounded) {
-      player.isWallFlipping = false;
-      player.flipAngle = 0;
-    }
-  }
-
-  // 3. Атака
-  if (input.atkPressed && player.atkCd <= 0 && player.dashTimer <= 0 && !player.knockdown && player.offBalanceTimer <= 0) {
-    startAttackSwing();
-  }
-  input.atkPressed = false;
+  updateActions(dt);
 
   // Short, cancellable braking on a grounded reversal. Releasing the
   // stick never accelerates the player in the opposite direction.
@@ -652,7 +238,7 @@ function update(dt) {
   }
 
   // 5. Гравитация и Wall-Slide
-  if (player.dashTimer <= 0) {
+  if (player.dashTimer <= 0 || player.recoveryRoll) {
     let g = GRAVITY;
     if (player.vy < 0 && player.variableJump && !input.jumpHeld) g *= 2.3;
     if (player.vy > 0) g *= 1.22;
@@ -667,7 +253,7 @@ function update(dt) {
   }
 
   // 6. Прыжок + САЛЬТО С ГРУППИРОВКОЙ ПРИ ОТСКОКЕ ОТ СТЕНЫ!
-  if (input.jumpBuffer > 0 && player.dashTimer <= 0 && !player.knockdown && player.offBalanceTimer <= 0) {
+  if (input.jumpBuffer > 0 && player.dashTimer <= 0 && !player.downSmash && !player.knockdown && player.offBalanceTimer <= 0) {
     if (player.grounded || player.coyoteTimer > 0) {
       player.vy = -Physics.JUMP_SPEED;
       player.variableJump = true;
@@ -1052,43 +638,14 @@ function updateWorldEntities(dt) {
 
 }
 
-function hurtPlayer(dmg, knockVx, knockdown = false) {
-  if (player.invuln > 0) return;
-  player.hp -= dmg;
-  player.invuln = 0.7;
-  player.vx = knockVx;
-  player.vy = knockdown ? -310 : -200;
-  player.ledgeGrab = null;
-  player.variableJump = player.climbing = false;
-  player.grounded = false;
-  player.coyoteTimer = 0;
-  player.grabCooldown = 0.35;
-  if (knockdown) {
-    player.knockdown = true;
-    player.knockdownTimer = 0.65;
-    addFloatText(player.x + player.w / 2, player.y - 24, 'СБИТ С НОГ! [ЖМИ РЫВОК]', '#ffbe42', true);
-  }
-  cam.shake = 13;
-  sfx.goreHit(true);
-  spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#d93848', 18, 260);
-  addFloatText(player.x + player.w / 2, player.y - 10, `-${dmg}`, '#ff4d5e', true);
-  if (navigator.vibrate) navigator.vibrate(110);
-
-  if (player.hp <= 0) pendingRoom = 1;
-}
-
 function enterRoom(number) {
   pendingRoom = null;
   if (number === 1) {
     Object.assign(player, newRun());
-    resetStick();
-    for (const id of ['btn-jmp', 'btn-atk', 'btn-dash', 'btn-parry', 'btn-use']) {
-      document.getElementById(id).classList.remove('pressed');
-    }
-    input.jumpHeld = false;
+    Controls.clear();
   }
   Object.assign(player, newPlayerState());
-  input.jumpBuffer = 0;
+  input.jumpBuffer = input.attackBuffer = 0;
   input.atkPressed = input.dashPressed = input.parryPressed = input.usePressed = false;
   hitstopTimer = 0;
   pausedForModal = false;
@@ -1655,6 +1212,11 @@ function drawArticulatedEnemy(e, now) {
   }
 }
 
+Controls.install({
+  active: () => !paused && !pausedForModal && pendingRoom === null,
+  pause: pauseGame,
+  select: index => { if (pausedForModal) cardsContainer.children[index]?.click(); }
+});
 enterRoom(1);
 // Bound catch-up after long stalls. All gameplay uses the same 120 Hz ticks,
 // including low-refresh WebViews. Never step a second room in the same frame.
@@ -1665,6 +1227,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const elapsed = Math.max(0, Math.min(0.1, (now - prev) / 1000));
   prev = now;
+  if (paused) return;
   if (pendingRoom !== null) {
     enterRoom(pendingRoom);
     accumulator = 0;
@@ -1676,7 +1239,7 @@ function loop(now) {
     while (accumulator + 1e-9 >= Physics.STEP) {
       accumulator -= Physics.STEP;
       update(Physics.STEP);
-      if (pendingRoom !== null || pausedForModal) {
+      if (pendingRoom !== null || pausedForModal || paused) {
         accumulator = 0;
         break;
       }

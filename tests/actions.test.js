@@ -1,0 +1,115 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const game = require('./support/game.cjs');
+
+test('stick has a single owner and jump handles multiple input sources', () => {
+  const g = game();
+  const zone = g.document.getElementById('stick-zone');
+  const jump = g.document.getElementById('btn-jmp');
+  zone.fire('pointerdown', { pointerId: 1, clientX: 125, clientY: 100, button: 0 });
+  zone.fire('pointerdown', { pointerId: 2, clientX: 25, clientY: 100, button: 0 });
+  assert.equal(g.input.x, 1);
+  assert.equal(g.input.y, 0);
+  jump.fire('pointerdown', { pointerId: 3, button: 0 });
+  jump.fire('pointerdown', { pointerId: 4, button: 0 });
+  jump.fire('lostpointercapture', { pointerId: 3 });
+  assert.ok(g.input.jumpHeld);
+  g.fire('keydown', { code: 'Space' });
+  g.fire('pointercancel', { pointerId: 4 });
+  assert.ok(g.input.jumpHeld);
+  g.fire('keyup', { code: 'Space' });
+  assert.ok(!g.input.jumpHeld);
+  g.fire('pointercancel', { pointerId: 1 });
+  assert.equal(g.input.x, 0);
+});
+
+test('opposed keys restore held direction and blur cannot leak buffered commands', () => {
+  const g = game();
+  const { input, player: p } = g;
+  g.fire('keydown', { code: 'KeyD' });
+  g.fire('keydown', { code: 'KeyA' });
+  assert.equal(input.x, 0);
+  g.fire('keyup', { code: 'KeyA' });
+  assert.equal(input.x, 1);
+  g.fire('keydown', { code: 'KeyJ' });
+  g.fire('blur');
+  g.fire('keydown', { code: 'KeyL' });
+  g.loop(1000);
+  assert.equal(input.x, 0);
+  assert.ok(!input.atkPressed && !input.dashPressed);
+  assert.equal(p.x, 110);
+  g.fire('keydown', { code: 'Escape' });
+  g.loop(1016);
+  assert.equal(p.atkCd + p.dashCd, 0);
+});
+
+test('opening a shrine clears inputs and selecting twice grants only one relic', () => {
+  const g = game();
+  const { input, player: p } = g;
+  g.fire('keydown', { code: 'KeyD' });
+  g.openRelicModal();
+  const card = g.document.getElementById('cards-container').children[0];
+  g.fire('keydown', { code: 'KeyJ' });
+  g.fire('keydown', { code: 'Digit1', key: '1' });
+  card.click();
+  assert.equal(p.relics.length, 1);
+  assert.ok(g.WORLD.shrine.used);
+  assert.equal(input.x, 0);
+  assert.equal(input.atkPressed, false);
+});
+
+test('roll takes priority over parry, attack and buffered jump', () => {
+  const { input, player: p, update } = game();
+  Object.assign(input, { dashPressed: true, parryPressed: true, atkPressed: true, jumpBuffer: .16 });
+  update(.016);
+  assert.ok(p.dashTimer > 0);
+  assert.equal(p.parryCd + p.atkCd + input.jumpBuffer, 0);
+  for (let i = 0; i < 20; i++) update(.016);
+  assert.equal(p.parryCd + p.atkCd + p.vy, 0);
+});
+
+test('roll or knockdown cancels the pending hit, recovery roll follows gravity', () => {
+  for (const interrupt of ['roll', 'knockdown']) {
+    const g = game(.9);
+    const { input, player: p, update, WORLD: w } = g;
+    const target = g.createEnemyObj('stalker', p.x + 42, w.FLOOR_Y, 1);
+    w.enemies.push(target);
+    input.atkPressed = true;
+    update(.016);
+    if (interrupt === 'knockdown') g.hurtPlayer(10, -20, true);
+    input.dashPressed = true;
+    update(.016);
+    assert.ok(p.dashTimer > 0);
+    if (interrupt === 'knockdown') assert.ok(p.vy > -190 && p.vy < 0);
+    for (let i = 0; i < 12; i++) update(.016);
+    assert.equal(target.hp, target.maxHp);
+    assert.equal(p.comboStep, 0);
+  }
+});
+
+test('single early tap queues exactly one follow-up, facing matches input', () => {
+  const { input, player: p, update } = game();
+  input.x = -1;
+  input.atkPressed = true;
+  update(.01);
+  assert.equal(p.facing, -1);
+  for (let i = 0; i < 19; i++) update(.01);
+  input.atkPressed = true;
+  for (let i = 0; i < 50; i++) update(.01);
+  assert.equal(p.comboStep, 2);
+});
+
+test('a plunge lands on a platform and cannot also become a regular swing', () => {
+  const g = game(.9);
+  const { input, player: p, update, WORLD: w } = g;
+  const platform = w.platforms[3];
+  Object.assign(p, { x: platform.x + 5, y: platform.y - p.h - 5, grounded: false });
+  const target = g.createEnemyObj('warden', p.x + 54, platform.y, 1);
+  w.enemies.push(target);
+  Object.assign(input, { y: 1, atkPressed: true });
+  update(.016);
+  assert.equal(p.y + p.h, platform.y);
+  input.y = 0;
+  for (let i = 0; i < 16; i++) update(.016);
+  assert.equal(target.hp, target.maxHp - Math.round(p.dmg * 1.65));
+});

@@ -56,6 +56,10 @@
   .relic-card { flex: 1; background: linear-gradient(180deg, #181a22 0%, #0f1117 100%); border: 2px solid #c4a46c; border-radius: 8px; padding: 14px; pointer-events: auto; text-align: left; }
   .relic-card h4 { color: #f0dbb0; font-size: 14px; margin-bottom: 6px; }
   .relic-card p { color: #a6aab5; font-size: 12px; line-height: 1.35; }
+  button { color: inherit; background: #171a24; border: 1px solid #c4a46c; padding: 12px; cursor: pointer; }
+  #btn-pause { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); }
+  #pause-modal { position: absolute; inset: 0; z-index: 25; background: #0d0f18ed; text-align: center; display: grid; place-content: center; gap: 12px; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -88,7 +92,14 @@
     </div>
   </div>
 </div>
-<div id="relic-modal">
+<button id="btn-pause" aria-label="Пауза">Ⅱ</button>
+<section id="pause-modal" hidden role="dialog" aria-modal="true" aria-label="Пауза">
+  <h2>Пауза</h2>
+  <p>Движение — A и D · Прыжок — пробел · Спуск — S</p>
+  <p>Удар — J · Парирование — K · Рывок — L · Действие — E</p>
+  <button id="btn-resume">Продолжить</button>
+</section>
+<div id="relic-modal" role="dialog" aria-modal="true" aria-label="Алтарь предков">
   <div class="modal-title">АЛТАРЬ ПРЕДКОВ</div>
   <div class="modal-sub">Выбери древнюю реликвию</div>
   <div class="cards-row" id="cards-container"></div>
@@ -96,8 +107,10 @@
 
 <!-- МОДУЛИ ИГРЫ -->
 <script src="src/sprites.js"></script>
+<script src="src/controls.js"></script>
 <script src="src/physics.js"></script>
 <script src="src/world.js"></script>
+<script src="src/combat.js"></script>
 <script src="src/game.js"></script>
 </body>
 </html>
