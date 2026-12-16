@@ -4,15 +4,24 @@ set -euo pipefail
 : "${ANDROID_HOME:?Android SDK required}"
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
 export ANDROID_SERIAL=emulator-5554
+export ANDROID_USER_HOME="$RUNNER_TEMP/ashen-android"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 image='system-images;android-35;google_apis;x86_64'
 if [[ ! -w /dev/kvm ]]; then
   sudo setfacl -m "u:$(id -un):rw" /dev/kvm
 fi
 sdkmanager --install 'emulator' 'platform-tools' "$image" >/dev/null
-echo no | avdmanager create avd --name ashen --device pixel_5 --package "$image" >/dev/null
+echo no | avdmanager create avd --name ashen --device pixel_5 --package "$image" \
+  --path "$ANDROID_AVD_HOME/ashen.avd" >/dev/null
+test -s "$ANDROID_AVD_HOME/ashen.avd/config.ini"
+if [[ ! -s "$ANDROID_AVD_HOME/ashen.ini" ]]; then
+  printf 'avd.ini.encoding=UTF-8\npath=%s/ashen.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/ashen.ini"
+fi
+emulator -list-avds
 adb start-server
 emulator -avd ashen -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot \
-  -gpu swiftshader_indirect -no-metrics -camera-back none -camera-front none > "$RUNNER_TEMP/avd.log" 2>&1 &
+  -gpu swiftshader -no-metrics -camera-back none -camera-front none > "$RUNNER_TEMP/avd.log" 2>&1 &
 emulator_pid=$!
 trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
 for i in {1..120}; do
