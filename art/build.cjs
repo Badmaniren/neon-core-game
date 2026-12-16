@@ -18,7 +18,7 @@ function add(set, name, image) {
 function bake(kind, set, gear, disarmed = false) {
   const actions = kind === 'guard' ? heroActions : enemyActions;
   for (const [name, count] of Object.entries(actions)) {
-    const once = name.startsWith('swing') || name === 'strike' || name === 'windup';
+    const once = name.startsWith('swing') || name === 'strike' || name === 'windup' || name === 'knockdown';
     for (let i = 0; i < count; i++) {
       const t = i / (once ? count - 1 : count);
       const sprite = actor(kind, name, t, gear, disarmed);

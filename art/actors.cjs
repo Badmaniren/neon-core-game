@@ -32,7 +32,7 @@ function scarf(s,q,x,y) {
     const t=j/21;
     const k=1-q.wind;
     const dx=-(30+35*q.wind)*t+sin(t*7-q.phase)*k*5*t;
-    const dy=25*k*t*t - 10*q.wind*t + sin(t*7-q.phase)*t*5;
+    const dy=Math.min(-y-7,25*k*t*t - 10*q.wind*t + sin(t*7-q.phase)*t*5);
     const w=6-t*3+sin(t*8)*1.2;
     g.poly(red[3], ...last, dx,dy, dx,dy+w,last[0],last[1]+thick);
     g.line(red[4],...last,dx,dy);
@@ -69,9 +69,32 @@ function regalia(s, q, x, y) {
   g.path(bronze[4],arm+2,27,arm+4,21,arm+6,27,arm+4,31,arm+2,27);
 }
 
+// Rotate the rig before rasterization. Joints are round, so rotating
+// their centres suffices. Cloth is drawn separately in world space.
+function tumble(body, angle, offset) {
+  const pivot = pen(body,0,-offset,angle);
+  const point = (x,y) => pivot.point(x,y+32);
+  const project = coords => {
+    const out = [];
+    for (let j=0;j<coords.length;j+=2) out.push(...point(coords[j],coords[j+1]));
+    return out;
+  };
+  return {
+    point,
+    dot: (x,y,c) => body.dot(...point(x,y),c),
+    line: (x,y,a,b,c,n) => body.line(...point(x,y),...point(a,b),c,n),
+    oval: (x,y,rx,ry,c) => body.oval(...point(x,y),rx,ry,c),
+    poly: (c,...coords) => body.poly(c,...project(coords)),
+    path: (c,...coords) => body.path(c,...project(coords))
+  };
+}
+
 function actor(kind,action,t,gear='greatsword',disarmed=false) {
-  const s=new Surface(240,210,120,155);
+  const body=new Surface(240,210,120,155);
   const f=families[kind], q=pose(kind,action,t);
+  const spinning = action==='roll'||action==='flip'||action==='knockdown';
+  const angle = action==='knockdown' ? -1.42 * Math.min(1, .27 + t*1.35) : q.phase;
+  const s = spinning ? tumble(body,angle,action==='flip'?32:26) : body;
   const spectral=kind==='wraith', hero=kind==='guard';
   const heavy=kind==='warden'||kind==='boss';
   const m=f.plate, a=f.accent;
@@ -85,8 +108,8 @@ function actor(kind,action,t,gear='greatsword',disarmed=false) {
   if (spectral) veil(s,q,x,y);
   else {
     if (kind==='boss') regalia(s,q,x,y);
-    else mantle(s,q,x-4,y,f.cloth,kind);
-    if(hero) scarf(s,q,x-7,y);
+    else if(!spinning) mantle(s,q,x-4,y,f.cloth,kind);
+    if(hero && !spinning) scarf(s,q,x-7,y);
     leg(s,[q.x+2,q.y],q.back,f,true,kind);
   }
   if(gear==='daggers'&&!q.hidden) {
@@ -137,7 +160,18 @@ function actor(kind,action,t,gear='greatsword',disarmed=false) {
     g.path('ffd994',-11,5,-8,13,-6,9,-3,14,1,10);
   }
   if (hero) s.dot(sx+3,sy-5,'fff9ce');
-  const image = s.outline(ink).trim();
+  if (spinning) {
+    const sprite = body.trim();
+    const ground = action==='flip' ? 0 : sprite.oy-sprite.h;
+    const [cx,cy] = s.point(x-4,y);
+    const layer = new Surface(240,210,120,155);
+    const collarY = Math.min(-13,cy+ground);
+    mantle(layer,q,cx,collarY,f.cloth,kind);
+    scarf(layer,q,cx-2,collarY);
+    layer.draw(sprite,0,ground);
+    return layer.outline(ink).trim();
+  }
+  const image = body.outline(ink).trim();
   // Bake the actual tip, relative to the feet, alongside contact frames.
   // Both the hit and the painted trail will use this pose on slow displays.
   if (!disarmed && (action.startsWith('swing') || action === 'strike')) {

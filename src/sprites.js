@@ -78,14 +78,14 @@ const Actors = (() => {
   function playerPose(p) {
     const time = simulationTime;
     if (p.ledgeGrab) return ['hang', wrap(time)];
-    if (p.dashTimer > 0) return ['roll',0];
-    if (p.knockdown) return ['wounded',1];
+    if (p.dashTimer > 0) return ['roll',p.flipAngle/tau];
+    if (p.knockdown) return ['knockdown',1-p.knockdownTimer/.65];
     if (p.invuln > .57) return ['wounded',0];
     if (p.downSmash) return ['plunge',wrap(time*4)];
     if (p.atkTimer > 0 && p.comboStep) return ['swing' + p.comboStep,1-p.atkTimer/p.atkDuration];
     if (p.parryWindow > 0) return ['parry', 1-p.parryWindow/PARRY_DURATION];
     if (p.offBalanceTimer > 0 || p.atkTimer > 0) return ['stun',wrap(time*2)];
-    if (p.isWallFlipping) return ['flip',0];
+    if (p.isWallFlipping) return ['flip',p.flipAngle/tau];
     if (!p.grounded) {
       if (p.wallDir && p.wallDir === Math.sign(input.x) && p.vy > 0 && p.grabCooldown <= 0) return ['wall',wrap(time*2)];
       return [p.vy < 0 ? 'rise' : 'fall', wrap(time*2)];
@@ -95,37 +95,28 @@ const Actors = (() => {
     return ['idle',wrap(time*.82)];
   }
 
-  function rollingFrame(rect, x, y, facing, angle, groundOffset, tint) {
-    ctx.save();
-    ctx.translate(round(x),round(y-groundOffset));
-    ctx.scale(facing,1);
-    ctx.rotate(angle);
-    ctx.translate(0,32);
-    paint(rect,tint);
-    ctx.restore();
-  }
-
   function knight(p) {
     const [action, phase] = playerPose(p);
     const rect = frame(p.weaponType, action, phase);
     const x = p.x + p.w / 2, feet = p.y + p.h;
     shadow(p);
     ctx.save();
-    if (action === 'roll' || action === 'flip') {
+    if (action === 'roll') {
       for (const echo of p.trail) {
+        ctx.save();
         ctx.globalAlpha = echo.life * 2;
-        rollingFrame(rect,echo.x,echo.y,echo.facing,echo.angle,26,'#fdac5e');
+        ctx.translate(round(echo.x),round(echo.y));
+        ctx.scale(echo.facing,1);
+        paint(frame(p.weaponType,'roll',echo.angle/tau),'#fdac5e');
+        ctx.restore();
       }
-      ctx.globalAlpha = 1;
-      rollingFrame(rect,x,feet,p.facing,p.flipAngle,action === 'roll' ? 26 : 32);
+    }
+    ctx.translate(round(x),round(feet));
+    ctx.scale(p.facing,1);
+    if (action === 'roll' || action === 'flip') {
+      paint(rect);
     } else {
-      ctx.translate(round(x),round(feet));
-      ctx.scale(p.facing,1);
-      if (p.knockdown) {
-        ctx.translate(0,-15);
-        ctx.rotate(-1.14);
-        ctx.translate(0,32);
-      } else if (Math.abs(p.squashY-1) > .03) {
+      if (!p.knockdown && Math.abs(p.squashY-1) > .03) {
         ctx.scale(1, 1 + (p.squashY - 1) * .43);
       }
       if (p.invuln > 0 && p.invuln < .57 && sin(simulationTime*42) > 0) ctx.globalAlpha = .65;

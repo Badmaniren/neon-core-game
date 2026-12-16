@@ -110,12 +110,16 @@ function pose(kind, action, t) {
         hand:[16,-58], other:[13,-58], angle:-1.7, hidden:true, pitch:-.17 });
       break;
     case 'roll':
-      Object.assign(q, { x:-5, y:-22, lean:1, front:[6,-14], back:[-2,-12], wind:.66,
-        hand:[12,-26], other:[13,-33], angle:2.66, hidden:true, pitch:.52, lift:8 });
+      Object.assign(q, { x:-6, y:-22, lean:2, front:[8,-12+4*wave], back:[-6,-11-wave*4],
+        wind:.91, hand:[12,-27+wave*3], other:[13,-31], hidden:true, pitch:.54, lift:8 });
       break;
     case 'flip':
-      Object.assign(q, { x:-5, y:-30, lean:4, front:[11,-18], back:[-6,-11], wind:.7,
-        hand:[8,-26], other:[14,-38], angle:2.94, hidden:true, pitch:.35, lift:2 });
+      Object.assign(q, { x:-5, y:-30, lean:4, front:[11,-18+wave*5], back:[-6,-11-wave*5], wind:.7,
+        hand:[8,-26], other:[14,-38], hidden:true, pitch:.35, lift:2 });
+      break;
+    case 'knockdown':
+      Object.assign(q, { x:0, y:-24, lean:-4, front:[6,-1], back:[-4,-4],
+        hand:[-10,-25], other:[9,-22], wind:.6*(1-t), hidden:true, pitch:-.08, lift:0 });
       break;
     case 'skid':
       Object.assign(q, { x:-3, y:-18, lean:-6, pitch:.12, front:[20,-1], back:[-7,-1],
@@ -164,7 +168,7 @@ function pose(kind, action, t) {
   return q;
 }
 
-const heroActions = { idle:10, run:12, rise:4, fall:4, wall:3, hang:4, roll:1, flip:1, skid:2, parry:3,
+const heroActions = { idle:10, run:12, rise:4, fall:4, wall:3, hang:4, roll:16, flip:16, knockdown:6, skid:2, parry:3,
   wounded:2, stun:4, plunge:3, swing1:13, swing2:13, swing3:13 };
 const enemyActions = {idle:8,run:10,rise:3,fall:3,windup:8,strike:6,stun:3,wounded:2,crawl:3};
 module.exports = { pose, heroActions, enemyActions };
