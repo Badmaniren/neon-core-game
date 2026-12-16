@@ -180,3 +180,24 @@ test('a 133 ms press climbs both tiers and catches a column from either side', (
     assert.ok(dir === 1 ? c.player.x > wall.x + wall.w : c.player.x + c.player.w < wall.x);
   }
 });
+
+test('the camera shows the landing zone throughout a fall from the highest tier', () => {
+  for (const move of ['fall', 'dash', 'plunge']) {
+    const { player:p, cam, WORLD:w, input, update, Physics } = game();
+    const tier = w.platforms[4];
+    p.x = tier.x + 20;
+    p.y = tier.y - p.h;
+    for (let i=0; i<120; i++) update(Physics.STEP);
+    Object.assign(input, { jumpHeld:true, jumpBuffer:.16 });
+    for (let i=0; i<220; i++) {
+      if (i === 38 && move === 'dash') input.dashPressed = true;
+      if (i === 52) {
+        input.y = 1;
+        if (move === 'plunge') input.atkPressed = true;
+      }
+      update(Physics.STEP);
+      assert.ok(p.y - cam.y > 80 && p.y + p.h - cam.y <= 350, move);
+    }
+    assert.equal(p.y + p.h, w.FLOOR_Y);
+  }
+});

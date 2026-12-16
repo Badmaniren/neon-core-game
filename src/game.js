@@ -382,9 +382,14 @@ function updateWorldEntities(dt) {
 
   // Камера
   const targetCamX = cameraX();
-  const targetCamY = Math.min(WORLD.FLOOR_Y - VIEW_H + 55, player.y - VIEW_H * 0.54);
+  // Keep ordinary jumps almost level. During a long fall look towards
+  // the landing surface, never letting the feet disappear below the frame.
+  const floorView = WORLD.FLOOR_Y - VIEW_H + 55;
+  const fallLook = Math.max(0, Math.min(95, (player.vy - 100) * .14));
+  const targetCamY = Math.min(floorView, player.y - VIEW_H * .46 + fallLook);
   cam.x += (targetCamX - cam.x) * Math.min(1, dt * 8);
-  cam.y += (targetCamY - cam.y) * Math.min(1, dt * 7);
+  cam.y += (targetCamY - cam.y) * Math.min(1, dt * (player.vy > 150 ? 9.5 : 7));
+  cam.y = Math.max(cam.y, player.y + player.h - VIEW_H + 40);
   if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 28);
 
 }
