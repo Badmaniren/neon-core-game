@@ -111,3 +111,16 @@ test('bleeding is clock-based and temporary debris and particles are bounded', (
   }
   assert.equal(w.particles.length + w.corpses.length + w.floatTexts.length, 0);
 });
+
+test('a platform protects from a ground shockwave that would be lethal on the floor', () => {
+  const g = game();
+  const { player: p, WORLD: w, update, Physics } = g;
+  const ledge = w.platforms[3];
+  Object.assign(p, { x:ledge.x+12, y:ledge.y-p.h, hp:1 });
+  w.shockwaves.push({x:p.x+16,vx:90,life:1});
+  update(Physics.STEP);
+  assert.equal(p.hp, 1);
+  p.y = w.FLOOR_Y-p.h;
+  update(Physics.STEP);
+  assert.equal(p.hp, 0);
+});

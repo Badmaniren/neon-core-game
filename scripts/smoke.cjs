@@ -154,9 +154,10 @@ async function smoke() {
     assert.equal(await page.evaluate(() => player.atkCd), 0);
     console.log('OK  pause, resume, no hidden attack');
     await page.evaluate(() => {
-      player.hp = 1;
-      player.invuln = 0;
-      WORLD.shockwaves = Array.from({ length: 3 }, () => ({ x: player.x + 16, vx: player.vx, life: 1 }));
+      // The preceding jump and dash can land on a one-way surface, safely
+      // above a ground wave. Put the lethal fixture on the actual floor.
+      Object.assign(player, {hp: 1, invuln: 0, x: 120, y: WORLD.FLOOR_Y - player.h, vx: 0, vy: 0});
+      WORLD.shockwaves = Array.from({ length: 3 }, () => ({ x: player.x + 16, vx: 90, life: 1 }));
     });
     await page.waitForFunction(() => player.hp === 100 && WORLD.shockwaves.length === 0);
     await page.evaluate(() => { WORLD.enemies = []; player.x = WORLD.shrine.x; });
