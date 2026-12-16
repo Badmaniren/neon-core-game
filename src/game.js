@@ -303,7 +303,7 @@ function update(dt) {
 
   // Drive footsteps from distance travelled, not acceleration into a wall.
   if (player.grounded && player.dashTimer <= 0 && player.skidTimer <= 0 && Math.abs(player.vx) > 20) {
-    player.stepPhase += Math.abs(player.x - oldX) * 0.063;
+    player.stepPhase += Math.abs(player.x - oldX) * Physics.STRIDE_PHASE;
     const curSign = Math.sin(player.stepPhase) >= 0 ? 1 : -1;
     if (curSign !== player.lastStepSign) {
       player.lastStepSign = curSign;

@@ -61,7 +61,7 @@ const hud = (() => {
     text('souls-txt', player.souls);
     const isBoss = WORLD.roomIndex % 3 === 0;
     if (changed('room', WORLD.roomIndex)) {
-      text('room-name', 'Зал ' + WORLD.roomIndex + ' · ' + (isBoss ? 'Престол' : 'Цитадель пепла'));
+      text('room-name', 'Зал ' + WORLD.roomIndex + ' · ' + (isBoss ? 'Престол' : WORLD.roomIndex % 3 === 2 ? 'Лунный свод' : 'Цитадель пепла'));
     }
     const alive = WORLD.enemies.length;
     if (changed('count', alive)) {

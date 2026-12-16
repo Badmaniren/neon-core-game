@@ -39,12 +39,15 @@ const Scene = (() => {
     const travel = cam.x+115;
     const horizon = 100-cam.y;
     const center = round(W/2);
-    const sky = images[WORLD.roomIndex%3 === 0 ? 'sky-ember':'sky'];
+    const moon = WORLD.roomIndex % 3 === 2;
+    const sky = images[WORLD.roomIndex%3 === 0 ? 'sky-ember' : moon ? 'sky-moon' : 'sky'];
+    const far = moon ? images.hills : images.spires;
+    const near = moon ? images.gallery : images.city;
     ctx.fillStyle='#1d1731';
     ctx.fillRect(0,0,W,H);
     ctx.drawImage(sky, round(center-sky.width/2-travel*.023), round(-80+horizon*.14));
-    repeat(center-images.spires.width/2-travel*.09, images.spires.width, x=>
-      ctx.drawImage(images.spires,x,round(-73+horizon*.22)));
+    repeat(center-far.width/2-travel*.09, far.width, x=>
+      ctx.drawImage(far,x,round(-73+horizon*.22)));
     // Small flock circling between the skylines.
     for (let i=0;i<9;i++){
       const x=round(center+sin(t*.095+i*.07)*164+i*10-75-travel*.11);
@@ -55,8 +58,8 @@ const Scene = (() => {
       ctx.fillRect(x-2,y+wing,2,1);
       ctx.fillRect(x+3,y+wing,2,1);
     }
-    repeat(center-images.city.width/2-travel*.28, images.city.width, x=>
-      ctx.drawImage(images.city,x,round(-76+horizon*.38)));
+    repeat(center-near.width/2-travel*.28, near.width, x=>
+      ctx.drawImage(near,x,round(-76+horizon*.38)));
     const vault=-140+horizon*.72;
     if(vault>0) {
       ctx.fillStyle='#171327';
@@ -67,7 +70,7 @@ const Scene = (() => {
     for (let i=0;i<50;i++){
       const x=floor(((i*251+sin(t+i)*12+t*9-travel*.8)%W+W)%W);
       const y=floor(350-((i*123+t*(9+i%12))%350)+horizon*.46);
-      ctx.fillStyle=i%4 ? '#ffb46395':'#fcd48bcd';
+      ctx.fillStyle=moon ? '#a6edffbf' : i%4 ? '#ffb46395':'#fcd48bcd';
       ctx.fillRect(x,y,1+(i%3===0),1+(i%6===0));
     }
   }

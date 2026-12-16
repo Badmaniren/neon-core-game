@@ -48,7 +48,9 @@ const SWINGS = [
 
 function stride(t) {
   // The planted foot moves backwards at the speed of the ground.
-  return keyframes([[0,17,-1], [.39,-17,-1], [.6,-21,-15], [.82,7,-10], [1,17,-1]], t % 1);
+  const u = t % 1;
+  if (u <= .39) return [17 - 34 * u / .39, -1];
+  return keyframes([[.39,-17,-1], [.6,-21,-15], [.82,7,-10], [1,17,-1]], u);
 }
 
 function pose(kind, action, t) {

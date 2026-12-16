@@ -154,3 +154,75 @@ for(let x=0;x<near.w;x+=int(17,46)) {
 fog(near,208,385,'8e4756',.63);
 fog(near,327,442,'110e26',.9);
 near.save('src/city.png');
+
+// The moonlit gallery looks across a double aqueduct and the observatory.
+const islands=new Surface(1408,512);
+for(let j=0;j<3;j++){
+  const color=['475079','393c65','2b3156'][j];
+  for(let x=0;x<islands.w;x++){
+    const u=x*2*PI/islands.w;
+    const y=266+j*18+34*sin(j+u*5)+19*sin(u*12+j)+4*sin(u*55)+int(-2,2);
+    islands.box(x,y,1,512,color);
+    if(int(0,9)===1)tower(islands,x,y+14,int(6,18),int(24,81),color,1);
+  }
+}
+fog(islands,154,347,'8bcfda',.84);
+islands.save('src/hills.png');
+
+function observatory(s,x,y) {
+  const m=['16142e','24203e','32284d','524268','8a7292','8ec7d0'];
+  for(let j=0;j<4;j++) {
+    const half=66-j*10;
+    const top=y+j*43;
+    s.box(x-half,top,2*half,200,m[1]);
+    for (let k=-half+3;k<half;k+=15) {
+      s.box(x+k,top+6,8,31,m[0]);
+      s.line(x+k,top+8,x+k,top+35,m[3]);
+      if (int(0,2)===1) s.box(x+k+3,top+11,2,22,'66a7b4');
+    }
+    s.box(x-half-4,top,half*2+8,7,m[0]);
+    s.box(x-half-4,top,half*2+8,1,m[3]);
+  }
+  for(let i=-65;i<=65;i++) {
+    const height=round(Math.sqrt(1-(i/65)**2)*52);
+    s.box(x+i,y-height,1,height,m[i>0?1:2]);
+    if((i+64)%8===0) s.line(x+i,y,x+round(i*.53),y-height,m[0]);
+    s.dot(x+i,y-height,m[4]);
+  }
+  for(let i=-3;i<=3;i++){
+    const xx=x+i*19, yy=y-32+Math.abs(i)*6;
+    s.poly(m[0],xx-8,y-5,xx-6,yy,xx,yy-9,xx+6,yy,xx+8,y-5);
+    s.line(xx,yy-5,xx,y-12,m[4]);
+    s.line(xx+2,yy+1,xx+2,y-14,m[3]);
+  }
+  for(const dir of [-1,1])tower(s,x+dir*66,y+215,21,254,m[1],2);
+  for(let n=0;n<3;n++) {
+    s.box(x-12+n*3,y-57-n*9,24-n*6,12,m[0]);
+    s.box(x-13+n*3,y-58-n*9,26-n*6,1,m[3]);
+  }
+  s.line(x,y-62,x,y-123,m[0],3);
+  for(let a=0;a<PI*2;a+=.02) {
+    for(const tilt of [-1,1]){
+      const u=23*cos(a),v=10*sin(a);
+      s.dot(x+u*.77-v*.65*tilt,y-94+u*.65*tilt+v*.77,m[4]);
+    }
+  }
+  s.oval(x,y-94,5,5,m[0]); s.oval(x,y-94,3,3,m[5]);
+}
+const gallery=new Surface(1488,512);
+bridge(gallery,0,1488,298,'2b2141');
+bridge(gallery,0,1488,355,'231e3a');
+for(let x=0;x<1488;x+=124) {
+  const h=int(68,122);
+  tower(gallery,x,346,27,h,'2b2543',2);
+  tower(gallery,x+12,346,14,h-23,'25223f',2);
+}
+observatory(gallery,488,226);
+observatory(gallery,1183,249);
+for(let i=0;i<144;i++){
+  const x=int(0,gallery.w);
+  tower(gallery,x,495,int(15,47),int(62,134),'19172c',1);
+}
+fog(gallery,193,371,'615b88',.44);
+fog(gallery,360,457,'17152d',.94);
+gallery.save('src/gallery.png');

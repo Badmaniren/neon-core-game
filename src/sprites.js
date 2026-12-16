@@ -152,7 +152,7 @@ const Actors = (() => {
     const set = e.type + (e.disarmed ? 'Bare' : '');
     const rect = frame(set,action,phase);
     const boss = e.type === 'boss', ghost = e.type === 'wraith';
-    const scale = boss ? 1.32 : e.type === 'stalker' ? .85 : .94;
+    const scale = ENEMY_STYLE[e.type].scale;
     shadow(e);
     ctx.save();
     ctx.translate(x,feet);

@@ -1,10 +1,10 @@
 // All windows are measured in simulation seconds. The renderer reads the
 // same windup timer and reach that the damage check uses.
 const ENEMY_STYLE = {
-  stalker: { speed: 155, range: 62, windup: 0.42, lunge: 225, cooldown: 0.85, sight: 250 },
-  wraith:  { speed: 178, range: 62, windup: 0.46, lunge: 270, cooldown: 1.00, sight: 255 },
-  warden:  { speed: 105, range: 76, windup: 0.55, lunge: 180, cooldown: 1.25, sight: 240 },
-  boss:    { speed: 145, range: 94, windup: 0.65, lunge: 260, cooldown: 1.10, sight: 450 }
+  stalker: { scale: .85, speed: 155, range: 62, windup: 0.42, lunge: 225, cooldown: 0.85, sight: 250 },
+  wraith:  { scale: .94, speed: 178, range: 62, windup: 0.46, lunge: 270, cooldown: 1.00, sight: 255 },
+  warden:  { scale: .94, speed: 105, range: 76, windup: 0.55, lunge: 180, cooldown: 1.25, sight: 240 },
+  boss:    { scale: 1.32, speed: 145, range: 94, windup: 0.65, lunge: 260, cooldown: 1.10, sight: 450 }
 };
 
 function tickWounds(e, dt) {
@@ -132,7 +132,7 @@ function updateEnemy(e, dt, px, py) {
   }
   const oldX = e.x;
   if (Physics.moveX(e, e.vx * dt, WORLD.platforms)) e.vx = 0;
-  e.stepPhase += Math.abs(oldX - e.x) * 0.062;
+  e.stepPhase += Math.abs(oldX - e.x) * Physics.STRIDE_PHASE / style.scale;
   if (e.type === 'wraith') {
     const target = active ? player.y - 4 : e.restY;
     const targetY = Math.min(WORLD.FLOOR_Y - e.h - 10, target);

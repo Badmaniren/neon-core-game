@@ -130,4 +130,4 @@ function sky(boss=false) {
 
 if (require.main === module) sky();
 if (require.main === module) sky(true);
-module.exports={tone,int,random};
+module.exports={tone,int,random,glow};

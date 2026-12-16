@@ -1,6 +1,8 @@
 // World units are CSS-independent pixels and seconds. Positive Y points down.
 const Physics = (() => {
   const STEP = 1 / 120;
+  // Contact covers 34 pixels in 39% of the authored run loop.
+  const STRIDE_PHASE = Math.PI * 2 * .39 / 34;
   const GRAVITY = 1520;
   const JUMP_SPEED = 575;
   const STEP_HEIGHT = 100;
@@ -101,5 +103,5 @@ const Physics = (() => {
     return result;
   }
 
-  return { STEP, GRAVITY, JUMP_SPEED, STEP_HEIGHT, COLUMN_HEIGHT, releaseJump, approach, moveX, moveY, visible, ledge };
+  return { STEP, STRIDE_PHASE, GRAVITY, JUMP_SPEED, STEP_HEIGHT, COLUMN_HEIGHT, releaseJump, approach, moveX, moveY, visible, ledge };
 })();

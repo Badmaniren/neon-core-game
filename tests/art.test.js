@@ -49,7 +49,7 @@ test('scenery atlas covers all terrain, fixtures and background layers', () => {
     checkRect(name, size, tiles[name]);
   }
   assert.equal(tiles.column[2], 48);
-  for (const name of ['sky', 'sky-ember', 'spires', 'city']) imageSize(name);
+  for (const name of ['sky', 'sky-ember', 'sky-moon', 'hills', 'gallery', 'spires', 'city']) imageSize(name);
 });
 
 test('all runtime scripts, stylesheets and images are local and packaged', () => {
