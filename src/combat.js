@@ -120,13 +120,18 @@ function startAttackSwing() {
 }
 
 // Вызывается в пиковой фазе удара (когда рука с оружием реально рассекает воздух перед собой)
+function attackReach(p) {
+  const base = p.weaponType === 'hammer' ? 76 : p.weaponType === 'daggers' ? 48 : 70;
+  return base + (p.comboStep === 3 ? 16 : 0) + p.rangeBonus;
+}
+
 function executeWeaponImpact() {
   player.atkHitChecked = true;
   const isFinisher = player.comboStep === 3;
   const isHammer = player.weaponType === 'hammer';
   const isDaggers = player.weaponType === 'daggers';
 
-  const reach = (isHammer ? 76 : (isDaggers ? 48 : 70)) + (isFinisher ? 16 : 0) + player.rangeBonus;
+  const reach = attackReach(player);
   const pxCenter = player.x + player.w / 2;
   const pyCenter = player.y + player.h / 2;
   const hitX = player.facing === 1 ? pxCenter : pxCenter - reach;

@@ -200,8 +200,7 @@ window.WORLD = {
   lootOrbs: [],
   shockwaves: [],
   shrine: null,
-  portal: null,
-  bgPillars: []
+  portal: null
 };
 
 window.spawnParticles = function(x, y, color, count = 12, speed = 220, gravity = 540) {
@@ -270,7 +269,6 @@ window.generateRoom = function(num, player, random = Math.random) {
   W.bloodStains = [];
   W.lightningBolts = [];
   W.floatTexts = [];
-  W.bgPillars = [];
   W.torches = [];
   W.chains = [];
   W.chandeliers = [];
@@ -294,7 +292,6 @@ window.generateRoom = function(num, player, random = Math.random) {
   W.platforms.push({ x: W.roomWidth, y: -420, w: 128, h: 1050, type: 'wall' });
 
   for (let x = 140; x < W.roomWidth - 120; x += 230) {
-    W.bgPillars.push({ x, w: 58, h: 520 });
     W.torches.push({ x: x + 29, y: fy - 145, flicker: Math.random() * 10 });
     createHangingChain(x + 105, 10, 8 + (x % 4));
   }
@@ -359,7 +356,6 @@ window.generateRoom = function(num, player, random = Math.random) {
   if (player) {
     player.x = 110;
     player.y = fy - player.h;
-    if (window.resetScarf) window.resetScarf();
   }
 };
 

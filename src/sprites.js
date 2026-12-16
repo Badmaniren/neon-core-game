@@ -1,168 +1,209 @@
-// src/sprites.js — Пиксельные сегменты для 14-суставного скелета, органов, оружия и мира
+// The atlas contains complete poses. Each frame is trimmed around a pivot
+// between the feet. Simulation boxes and visual extents are independent.
+const Actors = (() => {
+  const sheet = new Image();
+  sheet.src = 'src/actors.png';
+  const flash = document.createElement('canvas');
+  flash.width = flash.height = 192;
+  const mask = flash.getContext('2d');
+  const tau = Math.PI * 2;
+  const { sin, cos, floor, round, min, max } = Math;
+  const wrap = t => t - floor(t);
 
-const PALETTE = {
-  '.': null,
-  'k': '#08090d', // глубокий контур
-  's': '#3d4352', // тёмная сталь
-  'm': '#6c758c', // средняя сталь
-  'l': '#aeb8d1', // светлая сталь
-  'w': '#ffffff', // яркий блик
-  'c': '#00f3ff', // визор
-  'b': '#3b688c', // призрак
-  'r': '#8f1928', // багровая ткань / венозная кровь
-  'R': '#e03448', // алая кровь / плоть
-  'p': '#d46a7e', // кишки / внутренности
-  'g': '#c4a46c', // старое золото / кость
-  'G': '#ede0c8', // светлая кость / череп
-  'd': '#1f222b', // поддоспешник / кожа
-  'e': '#382633', // броня палача
-  'o': '#ffae38', // огонь
-  'u': '#5c3c24', // тёмное дерево
-  'U': '#825836'  // светлое дерево
-};
+  function frame(set, action, phase) {
+    const frames = ATLAS[set][action];
+    return frames[min(frames.length - 1, floor(max(0, phase) * frames.length))];
+  }
 
-function compileSprite(grid) {
-  const h = grid.length, w = grid[0].length;
-  const off = document.createElement('canvas');
-  off.width = w; off.height = h;
-  const octx = off.getContext('2d');
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const col = PALETTE[grid[y][x]];
-      if (col) { octx.fillStyle = col; octx.fillRect(x, y, 1, 1); }
+  function paint(rect, tint) {
+    const [x,y,w,h,ox,oy] = rect;
+    ctx.drawImage(sheet, x,y,w,h, -ox,-oy,w,h);
+    if (tint) {
+      mask.clearRect(0,0,w,h);
+      mask.drawImage(sheet,x,y,w,h,0,0,w,h);
+      mask.globalCompositeOperation = 'source-in';
+      mask.fillStyle = tint;
+      mask.fillRect(0,0,w,h);
+      mask.globalCompositeOperation = 'source-over';
+      ctx.drawImage(flash,0,0,w,h,-ox,-oy,w,h);
     }
   }
-  return off;
-}
 
-window.SPRITES = {
-  // --- СЕГМЕНТЫ РЫЦАРЯ (КРУПНАЯ ДЕТАЛИЗАЦИЯ) ---
-  knightHead: compileSprite([
-    "..kk......kk..",
-    ".ksskkkkkkssk.",
-    ".ksmllllllmsk.",
-    ".ksmmmmmmmmssk",
-    ".ksmmmccccwmsk",
-    ".ksmsssssssmsk",
-    "..ksmGGGGgmsk.",
-    "...kkkkkkkkk.."
-  ]),
-  knightChest: compileSprite([
-    "..krrrrrrrrk..",
-    ".krrlmmmmmlrk.",
-    "krrsmllllllmsr",
-    "kr.ksmmmmmmsk.",
-    "...ksmggggmsk.",
-    "...ksmddddmsk.",
-    "....kkkkkkkk.."
-  ]),
-  knightPelvis: compileSprite([
-    ".kggggggggk.",
-    ".kdrkddkrdk.",
-    "..kk....kk.."
-  ]),
-  knightUpperArm: compileSprite([
-    ".kssk.",
-    "ksmlsk",
-    "ksmmsk",
-    "kddddk",
-    ".kkkk."
-  ]),
-  knightForearm: compileSprite([
-    ".ksmk.",
-    "ksmlsk",
-    "ksmggk",
-    ".kkkk."
-  ]),
-  knightHand: compileSprite([
-    ".kggk.",
-    "ksmlsk",
-    ".kkkk."
-  ]),
-  knightThigh: compileSprite([
-    ".kddk.",
-    "kdssdk",
-    "ksmmsk",
-    "kddddk",
-    ".kkkk."
-  ]),
-  knightShin: compileSprite([
-    ".ksmk.",
-    "ksmlsk",
-    "ksmlsk",
-    "ksmggk",
-    ".kkkk."
-  ]),
-  knightFoot: compileSprite([
-    ".ksmkk..",
-    "ksmllsk.",
-    "kkkkkkk."
-  ]),
+  function shadow(b) {
+    const x = b.x + b.w / 2, feet = b.y + b.h;
+    let y = WORLD.FLOOR_Y;
+    for (const p of WORLD.platforms) {
+      if (x > p.x && x < p.x + p.w && p.y >= feet - 1 && p.y < y) y = p.y;
+    }
+    const strength = max(0, 1 - (y - feet) / 160);
+    if (!strength) return;
+    ctx.fillStyle = 'rgba(9,6,19,0.62)';
+    ctx.beginPath();
+    ctx.ellipse(round(x), round(y), b.w * .7 * strength, 3 * strength, 0, 0, tau);
+    ctx.fill();
+  }
 
-  // --- СЕГМЕНТЫ ВРАГОВ (ДЛЯ РАСЧЛЕНЁНКИ И СУСТАВОВ) ---
-  skullHead: compileSprite([
-    "..kkkkkkk..",
-    ".kGGGGGGGk.",
-    "kGGGGGGGGGk",
-    "kGGkkGooGGk",
-    "kGGGGGGGGk.",
-    ".kkGkkkGkk.",
-    "..kkkkkkk.."
-  ]),
-  boneRibs: compileSprite([
-    ".kkkGGGGkkk.",
-    "kGGGkGGkGGGk",
-    "kG.kGGGGk.Gk",
-    "...kGkkGk...",
-    "...kGGGGk...",
-    "....kkkk...."
-  ]),
-  wardenHead: compileSprite([
-    ".kk........kk.",
-    "kggk.kkkk.kggk",
-    ".kggkeeeekggk.",
-    "..kkeeeeeekk..",
-    "..keeekRoRek..",
-    "..keeeeeeeek..",
-    "...kkkkkkkk..."
-  ]),
-  wardenChest: compileSprite([
-    ".kkrrrrrrrrkk.",
-    "krreeeeeeeeerk",
-    "kreemmmeeemmer",
-    ".keeeeeeeeeek.",
-    ".keepggggpeek.",
-    "..krrrrrrrrk..",
-    "...kkkkkkkk..."
-  ]),
-  barrel: compileSprite([
-    "..kkkkkkkk..",
-    ".kuUUUUUUuk.",
-    "kssssssssssk",
-    "kuUukUukuUuk",
-    "kuUukUukuUuk",
-    "kuUukUukuUuk",
-    "kssssssssssk",
-    ".kuUUUUUUuk.",
-    "..kkkkkkkk.."
-  ])
-};
+  function slash(color, angle, length, turn, fade) {
+    // The crescent starts at the tip and narrows into the preceding pose.
+    ctx.save();
+    ctx.globalAlpha *= fade;
+    ctx.translate(6, -33);
+    ctx.fillStyle = color;
+    for (let pass = 0; pass < 2; pass++) {
+      const span = pass === 0 ? 1.9 : 1.36;
+      const radius = length - (pass === 0 ? 1 : 0);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, angle, angle-turn*span, turn > 0);
+      ctx.quadraticCurveTo(cos(angle-turn*span*.5) * radius * 1.13,
+        sin(angle-turn*span*.5) * radius * 1.13, cos(angle)*(radius-7),sin(angle)*(radius-7));
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fff8cc';
+    }
+    ctx.restore();
+  }
 
-function createStoneTile(isPlat) {
-  const c = document.createElement('canvas');
-  c.width = 32; c.height = 32;
-  const g = c.getContext('2d');
-  g.fillStyle = isPlat ? '#2a2e3d' : '#151720';
-  g.fillRect(0, 0, 32, 32);
-  g.fillStyle = '#090a0f';
-  g.fillRect(0, 15, 32, 2);
-  g.fillRect(15, 0, 2, 16);
-  g.fillRect(7, 16, 2, 16);
-  g.fillStyle = isPlat ? '#464d66' : '#25293a';
-  g.fillRect(2, 2, 11, 2);
-  g.fillRect(18, 2, 11, 2);
-  g.fillRect(10, 18, 18, 2);
-  return c;
-}
-window.STONE_TILE = createStoneTile(false);
-window.PLAT_TILE = createStoneTile(true);
+  function playerPose(p) {
+    const time = simulationTime;
+    if (p.ledgeGrab) return ['hang', wrap(time)];
+    if (p.dashTimer > 0) return ['roll',0];
+    if (p.knockdown) return ['wounded',1];
+    if (p.invuln > .57) return ['wounded',0];
+    if (p.downSmash) return ['plunge',wrap(time*4)];
+    if (p.atkTimer > 0 && p.comboStep) return ['swing' + p.comboStep,1-p.atkTimer/p.atkDuration];
+    if (p.parryWindow > 0) return ['parry', 1-p.parryWindow/.28];
+    if (p.offBalanceTimer > 0 || p.atkTimer > 0) return ['stun',wrap(time*2)];
+    if (p.isWallFlipping) return ['flip',0];
+    if (!p.grounded) {
+      if (p.wallDir && p.wallDir === Math.sign(input.x) && p.vy > 0 && p.grabCooldown <= 0) return ['wall',wrap(time*2)];
+      return [p.vy < 0 ? 'rise' : 'fall', wrap(time*2)];
+    }
+    if (p.skidTimer > 0) return ['skid',wrap(time*2)];
+    if (Math.abs(p.vx) > 18) return ['run', wrap(p.stepPhase/tau)];
+    return ['idle',wrap(time*.82)];
+  }
+
+  function rollingFrame(rect, x, y, facing, angle, groundOffset, tint) {
+    ctx.save();
+    ctx.translate(round(x),round(y-groundOffset));
+    ctx.scale(facing,1);
+    ctx.rotate(angle);
+    ctx.translate(0,32);
+    paint(rect,tint);
+    ctx.restore();
+  }
+
+  function knight(p) {
+    const [action, phase] = playerPose(p);
+    const rect = frame(p.weaponType, action, phase);
+    const x = p.x + p.w / 2, feet = p.y + p.h;
+    shadow(p);
+    ctx.save();
+    if (action === 'roll' || action === 'flip') {
+      for (const echo of p.trail) {
+        ctx.globalAlpha = echo.life * 2;
+        rollingFrame(rect,echo.x,echo.y,echo.facing,echo.angle,26,'#fdac5e');
+      }
+      ctx.globalAlpha = 1;
+      rollingFrame(rect,x,feet,p.facing,p.flipAngle,action === 'roll' ? 26 : 32);
+    } else {
+      ctx.translate(round(x),round(feet));
+      ctx.scale(p.facing,1);
+      if (p.knockdown) {
+        ctx.translate(0,-15);
+        ctx.rotate(-1.14);
+        ctx.translate(0,32);
+      } else if (Math.abs(p.squashY-1) > .03) {
+        ctx.scale(1, 1 + (p.squashY - 1) * .43);
+      }
+      if (p.invuln > 0 && p.invuln < .57 && sin(simulationTime*42) > 0) ctx.globalAlpha = .65;
+      paint(rect,p.invuln > .62 ? '#ffc7afaa' : '');
+      if (action.startsWith('swing') && phase > .25 && phase < .68) {
+        const turn = p.comboStep === 2 ? -1 : 1;
+        const reach = attackReach(p);
+        slash(p.swordColor, (phase-.42)*7.2*turn,reach,turn,min(1,(.68-phase)*4));
+      }
+      if (action === 'parry') {
+        ctx.strokeStyle = '#cef5fa';
+        ctx.lineWidth = 1.6;
+        ctx.globalAlpha = .38 + p.parryWindow;
+        ctx.beginPath();
+        ctx.arc(-4,-35,36,-1.12,1.15);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function enemyPose(e) {
+    const t = simulationTime + e.stepPhase / tau;
+    if (e.state === 'windup') return ['windup',1-e.timer/e.atkDuration];
+    if (e.state === 'strike') return ['strike',1-e.timer/.2];
+    if (e.state === 'stunned') return ['stun',wrap(t)];
+    if (e.state === 'stagger') return ['wounded',wrap(t*2)];
+    if (e.legBroken) return ['crawl',wrap(t*2)];
+    if (!e.grounded && e.type !== 'wraith') return [e.vy < 0 ? 'rise' : 'fall',wrap(t)];
+    if (Math.abs(e.vx)>15) return ['run',wrap(e.stepPhase/tau)];
+    return ['idle',wrap(t*.76)];
+  }
+
+  function enemy(e) {
+    const x = round(e.x+e.w/2), feet = round(e.y+e.h);
+    const [action,phase] = enemyPose(e);
+    const set = e.type + (e.disarmed ? 'Bare' : '');
+    const rect = frame(set,action,phase);
+    const boss = e.type === 'boss', ghost = e.type === 'wraith';
+    const scale = boss ? 1.32 : e.type === 'stalker' ? .85 : .94;
+    shadow(e);
+    ctx.save();
+    ctx.translate(x,feet);
+    if (boss) {
+      ctx.strokeStyle = '#ffa33a88';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(0,-71,41,0,tau); ctx.stroke();
+      for (let i=0;i<19;i++) {
+        ctx.save();ctx.translate(0,-71);ctx.rotate(tau*i/19+simulationTime*.08);
+        ctx.fillStyle='#ffc977bb';ctx.fillRect(-1,39,2,6);ctx.restore();
+      }
+    }
+    ctx.scale(e.facing*scale,scale);
+    if (ghost) ctx.globalAlpha = .92;
+    const tell = action === 'windup';
+    paint(rect, e.flashTimer > .052 ? '#ffefdac0' : tell && phase > .77 ? '#ff802078' : '');
+    if (action === 'strike' && phase < .66) {
+      slash('#ff8840', phase*1.9-.3, ENEMY_STYLE[e.type].range/scale,1,1-phase);
+    }
+    ctx.restore();
+    if (tell) {
+      const y=round(e.y-(boss?41:23));
+      ctx.fillStyle = '#2c101a';
+      ctx.beginPath();
+      ctx.moveTo(x-8,y);ctx.lineTo(x,y-11);ctx.lineTo(x+8,y);ctx.lineTo(x,y+11);ctx.fill();
+      ctx.strokeStyle = phase>.72 ? '#fff3ac':'#ff8145';ctx.lineWidth=1.5;ctx.stroke();
+      ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(x-1,y-5,3,6);ctx.fillRect(x-1,y+3,3,2);
+    } else if (action === 'stun') {
+      for(let j=0;j<3;j++){
+        const a=simulationTime*5+j*tau/3;
+        ctx.fillStyle='#8eedff';ctx.fillRect(round(x+cos(a)*14),round(e.y-7+sin(a)*5),4,3);
+      }
+    } else if (e.hp < e.maxHp && !boss) {
+      const y=round(e.y-16);
+      ctx.fillStyle='#1f101a';ctx.fillRect(x-18,y,36,5);
+      ctx.fillStyle='#ed6456';ctx.fillRect(x-17,y+1,round(34*e.hp/e.maxHp),3);
+    }
+  }
+
+  function debris(c) {
+    ctx.save();
+    ctx.translate(round(c.x),round(c.y));
+    ctx.rotate(c.rot);
+    ctx.globalAlpha = Math.min(1,c.life ?? 1);
+    const [x,y,w,h,ox,oy] = frame(c.enemyType || 'stalker', 'idle', 0);
+    const skull = c.kind==='skull', upper = c.kind==='upperBody';
+    const cut = skull ? 55 : upper ? 42 : 14;
+    const size = skull ? 10 : upper ? 16 : 11;
+    ctx.drawImage(sheet,x+ox-size,y+oy-cut-size,size*2,size*2,-size,-size,size*2,size*2);
+    ctx.restore();
+  }
+  return {knight,enemy,debris,ready: () => sheet.complete && sheet.naturalWidth > 0};
+})();

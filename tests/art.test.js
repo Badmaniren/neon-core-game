@@ -1,0 +1,64 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
+const { heroActions, enemyActions } = require('../art/poses.cjs');
+
+const read = filename => fs.readFileSync(path.resolve(__dirname, '..', filename));
+const readTable = (filename, name) => vm.runInNewContext(read('src/' + filename) + '\n' + name);
+
+function imageSize(name) {
+  const bytes = read('src/' + name + '.png');
+  assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', name);
+  const width = bytes.readUInt32BE(16), height = bytes.readUInt32BE(20);
+  assert.ok(width > 0 && height > 0 && width <= 2048 && height <= 2048, name);
+  return { width, height };
+}
+
+function checkRect(label, dimensions, [x, y, w, h]) {
+  assert.ok([x, y, w, h].every(Number.isInteger), label);
+  assert.ok(w > 0 && h > 0 && x >= 0 && y >= 0, label);
+  assert.ok(x + w <= dimensions.width && y + h <= dimensions.height, label);
+}
+
+test('every actor action has a complete sequence, valid pivots and bounded flash masks', () => {
+  const atlas = readTable('atlas.js', 'ATLAS');
+  const size = imageSize('actors');
+  for (const [actions, sets] of [
+    [heroActions, ['greatsword', 'daggers', 'hammer']],
+    [enemyActions, ['warden', 'wardenBare', 'stalker', 'stalkerBare', 'wraith', 'boss']]
+  ]) {
+    for (const set of sets) for (const [action, count] of Object.entries(actions)) {
+      const frames = atlas[set][action];
+      assert.equal(frames.length, count, set + '/' + action);
+      for (const frame of frames) {
+        checkRect(set + '/' + action, size, frame);
+        const [, , w, h, ox, oy] = frame;
+        assert.ok(w <= 192 && h <= 192 && Number.isInteger(ox) && Number.isInteger(oy));
+      }
+    }
+  }
+});
+
+test('scenery atlas covers all terrain, fixtures and background layers', () => {
+  const tiles = readTable('stone.js', 'STONE');
+  const size = imageSize('stone');
+  for (const name of ['ledge160','ledge176','ledge192','ledge256','column','floor','portal',
+    'shrine','brazier','post','barrel','rail','arch','edge']) {
+    checkRect(name, size, tiles[name]);
+  }
+  assert.equal(tiles.column[2], 48);
+  for (const name of ['sky', 'sky-ember', 'spires', 'city']) imageSize(name);
+});
+
+test('all runtime scripts, stylesheets and images are local and packaged', () => {
+  const html = read('index.html').toString();
+  const files = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(match => match[1]).filter(file => !file.startsWith('#'));
+  assert.ok(files.includes('src/game.js'));
+  assert.equal(new Set(files).size, files.length);
+  for (const file of files) {
+    assert.match(file, /^src\/[a-z0-9.-]+$/);
+    assert.ok(read(file).length, file);
+  }
+});
