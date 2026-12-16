@@ -125,6 +125,7 @@ function openRelicModal() {
     card.onclick = () => {
       if (!pausedForModal || WORLD.shrine.used || card.parentNode !== cardsContainer) return;
       rel.apply(player);
+      sfx.chime([440, 587, 880]);
       player.relics.push(rel.name);
       WORLD.shrine.used = true;
       pausedForModal = false;
@@ -334,7 +335,7 @@ function update(dt) {
       player.downSmash = false;
       player.squashY = 0.62;
       cam.shake = 12;
-      sfx.goreHit(true);
+      sfx.impact(true);
       spawnParticles(player.x + player.w / 2, surfaceY, '#e05364', 26, 350);
       WORLD.enemies.forEach(e => {
         if (Math.abs((e.x + e.w / 2) - (player.x + player.w / 2)) < 155 && Math.abs((e.y + e.h) - surfaceY) < 65 &&
@@ -428,7 +429,7 @@ function enterRoom(number) {
 }
 
 Controls.install({
-  active: () => !paused && !pausedForModal && pendingRoom === null,
+  active: () => Assets.ready && !paused && !pausedForModal && pendingRoom === null,
   pause: pauseGame,
   select: index => { if (pausedForModal) cardsContainer.children[index]?.click(); }
 });
@@ -442,7 +443,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const elapsed = Math.max(0, Math.min(0.1, (now - prev) / 1000));
   prev = now;
-  if (paused) return;
+  if (!Assets.ready || paused) return;
   if (pendingRoom !== null) {
     enterRoom(pendingRoom);
     accumulator = 0;

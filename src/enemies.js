@@ -130,6 +130,7 @@ function updateEnemy(e, dt, px, py) {
         !e.disarmed && (e.grounded || e.type === 'wraith')) {
       e.facing = dx >= 0 ? 1 : -1;
       e.state = 'windup';
+      sfx.warning(e.type === 'boss');
       e.timer = e.atkDuration = style.windup;
     }
   } else {

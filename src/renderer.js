@@ -1,10 +1,10 @@
 function render() {
-  if (!Actors.ready() || !Scene.ready()) return;
+  if (!Assets.ready) return;
   const t = simulationTime;
   Scene.background(t);
   ctx.save();
   // Neither screen shake nor particles generated here consume gameplay RNG.
-  const shake = cam.shake * .38;
+  const shake = feedback.values.shake ? cam.shake * .38 : 0;
   ctx.translate(Math.round(-cam.x + Math.sin(t*163)*shake), Math.round(-cam.y + Math.cos(t*197)*shake));
   Scene.draw(t);
   ctx.fillStyle = '#761d31';

@@ -1,8 +1,7 @@
 // The atlas contains complete poses. Each frame is trimmed around a pivot
 // between the feet. Simulation boxes and visual extents are independent.
 const Actors = (() => {
-  const sheet = new Image();
-  sheet.src = 'src/actors.png';
+  const sheet = Assets.images.actors;
   const flash = document.createElement('canvas');
   flash.width = flash.height = 192;
   const mask = flash.getContext('2d');
@@ -205,5 +204,5 @@ const Actors = (() => {
     ctx.drawImage(sheet,x+ox-size,y+oy-cut-size,size*2,size*2,-size,-size,size*2,size*2);
     ctx.restore();
   }
-  return {knight,enemy,debris,ready: () => sheet.complete && sheet.naturalWidth > 0};
+  return {knight,enemy,debris};
 })();

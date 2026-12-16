@@ -7,7 +7,7 @@ const root = path.join(__dirname, '../..');
 const sources = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const scripts = [...sources.matchAll(/<script src="(src\/[^"]+)"/g)]
   .map(m => m[1])
-  .filter(name => !['src/sprites.js', 'src/renderer.js', 'src/scenery.js'].includes(name))
+  .filter(name => !['src/assets.js', 'src/sprites.js', 'src/renderer.js', 'src/scenery.js'].includes(name))
   .map(filename => new vm.Script(fs.readFileSync(path.join(root, filename), 'utf8'), { filename }));
 
 function target() {
@@ -46,7 +46,7 @@ function game(random = 0) {
       createElement: element,
       getElementById: id => elements[id] ||= element(),
     },
-    ...target(), navigator: {}, performance: { now: () => 0 },
+    ...target(), Assets: { ready: true }, navigator: {}, performance: { now: () => 0 },
     innerWidth: 800, innerHeight: 390,
     requestAnimationFrame() {}, random
   });

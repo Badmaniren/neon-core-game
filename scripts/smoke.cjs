@@ -5,6 +5,102 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 
+
+async function checkLayouts(page) {
+  const screens = [[568,320], [640,360], [844,390], [932,430], [1024,768], [320,568], [390,844]];
+  for (const [width, height] of screens) {
+    await page.setViewportSize({width, height});
+    const errors = await page.evaluate(() => {
+      resize();
+      enterRoom(3);
+      interaction = 'portal';
+      updateHUD();
+      render();
+      const failures = [];
+      const box = id => document.getElementById(id).getBoundingClientRect();
+      const overlaps = (a,b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      if (overlaps(box('boss'), box('room-name')) || overlaps(box('boss'), box('hp-txt'))) {
+        failures.push('overlapping boss health');
+      }
+      if (Math.abs(box('game').width / box('game').height - W / H) > .004) failures.push('stretched canvas');
+      for (const id of ['btn-atk','btn-dash','btn-jmp','btn-parry','btn-use','btn-pause','stick-zone']) {
+        const r = box(id);
+        const hit = document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+        if (r.width < 41 || r.height < 41 || !hit || !hit.closest('#' + id)) failures.push('bad hit area ' + id);
+      }
+      const fits = id => {
+        const m = document.getElementById(id);
+        if (m.scrollHeight > innerHeight + 1 || m.scrollWidth > innerWidth + 1) failures.push(id + ' overflow');
+      };
+      player.relics = RELIC_POOL.map(rel => rel.name);
+      updateHUD();
+      pauseGame(true);
+      fits('pause-modal');
+      pauseGame(false);
+      openRelicModal();
+      // Stress the most verbose descriptions instead of relying on a random draw.
+      const longest = RELIC_POOL.slice().sort((a,b) => b.desc.length - a.desc.length);
+      for (let i=0; i<3; i++) cardsContainer.children[i].querySelector('p').textContent = longest[i].desc;
+      fits('relic-modal');
+      cardsContainer.children[0].click();
+      return failures;
+    });
+    assert.deepEqual(errors, [], width + '×' + height + ' ' + errors.join(', '));
+  }
+  console.log('OK  seven mobile/tablet layouts, button hit testing and dialog bounds');
+}
+
+async function checkSound(page) {
+  await page.waitForFunction(() => sfx.ctx?.state === 'running');
+  await page.tap('#btn-pause');
+  for (const id of ['toggle-sound', 'toggle-shake']) {
+    await page.tap('#' + id);
+    assert.equal(await page.getAttribute('#' + id, 'aria-pressed'), 'false');
+  }
+  await page.reload();
+  await page.waitForFunction(() => Assets.ready);
+  assert.equal(await page.evaluate(() => feedback.values.sound || feedback.values.shake), false);
+  await page.tap('#btn-pause');
+  await page.tap('#toggle-sound');
+  await page.tap('#toggle-shake');
+  await page.tap('#btn-resume');
+  // Render a real Web Audio buffer and check that it is finite and unclipped.
+  const peaks = await page.evaluate(async () => {
+    const offline = new OfflineAudioContext(1, 48000, 24000);
+    const test = new AudioEngine();
+    test.connect(offline);
+    // Schedule directly on the offline timeline (it starts suspended).
+    test.ring(0, 932, .21, .89);
+    test.air(.15, 2400, 235, .3, .39, .086);
+    test.tone(.32, 212, 48, .4, .37);
+    const buffer = await offline.startRendering();
+    let peak = 0;
+    for (const n of buffer.getChannelData(0)) peak = Math.max(peak, Math.abs(n));
+    return peak;
+  });
+  assert.ok(peaks > .03 && peaks < 1);
+  console.log('OK  gesture, saved sound and shake settings, offline audio render');
+}
+
+async function checkRecovery(page) {
+  await page.addInitScript(() => {
+    window.AudioContext = class { constructor() { throw Error('Audio disabled'); } };
+    Object.defineProperty(window, 'localStorage', {get() { throw Error('Storage disabled'); }});
+  });
+  const file = '**/src/actors.png';
+  await page.route(file, route => route.abort());
+  await page.reload();
+  await page.locator('#btn-retry').waitFor({state: 'visible'});
+  await page.keyboard.press('j');
+  assert.ok(await page.evaluate(() => !Assets.ready && simulationTime === 0 && !input.atkPressed));
+  await page.unroute(file);
+  await page.tap('#btn-retry');
+  await page.waitForFunction(() => Assets.ready && simulationTime > 0);
+  await page.tap('#btn-atk');
+  await page.waitForFunction(() => player.atkCd > 0 && sfx.unavailable);
+  console.log('OK  asset error pauses simulation, retry recovers with audio/storage unavailable');
+}
+
 async function smoke() {
   const root = process.cwd();
   const files = new Map([['.html', 'text/html'], ['.css', 'text/css'], ['.js', 'text/javascript'],
@@ -26,7 +122,8 @@ async function smoke() {
     page.on('pageerror', error => { if (errors.length < 5) errors.push(error.message); });
     page.setDefaultTimeout(6000);
     await page.goto('http://127.0.0.1:' + server.address().port + '/index.html');
-    await page.waitForFunction(() => player.coyoteTimer > 0);
+    await page.waitForFunction(() => Assets.ready && player.coyoteTimer > 0);
+    assert.ok(await page.evaluate(() => ctx.getImageData(W/2, H/2, 1, 1).data[3] === 255));
     await page.evaluate(() => { WORLD.enemies = []; });
     const session = await page.context().newCDPSession(page);
     const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
@@ -86,8 +183,11 @@ async function smoke() {
         }
       }
     });
-    assert.deepEqual(errors, []);
     console.log('OK  boss room and all attack animations');
+    await checkSound(page);
+    await checkLayouts(page);
+    await checkRecovery(page);
+    assert.deepEqual(errors, []);
   } finally {
     await browser.close();
     server.close();

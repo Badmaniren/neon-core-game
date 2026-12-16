@@ -249,7 +249,7 @@ function executeWeaponImpact() {
   if (hitAnything) {
     hitstopTimer = isFinisher ? 0.07 : 0.035;
     cam.shake = isFinisher ? 10 : 4.5;
-    if (navigator.vibrate) navigator.vibrate(isFinisher ? 40 : 16);
+    feedback.pulse(isFinisher ? 40 : 16);
   } else if (isFinisher && !isDaggers && !player.noOverswing && player.grounded) {
     // ПРОМАХ ТЯЖЁЛЫМ УДАРОМ -> МЕЧ ИЛИ МОЛОТ ТЯНЕТ ЗА СОБОЙ И ВАЛИТ НА КОЛЕНО!
     player.offBalanceTimer = isHammer ? 0.60 : 0.42;
@@ -284,7 +284,7 @@ function applyAnatomyDamage(e, dmg, knockVx, isCrit, weaponKind) {
     e.timer = weaponKind === 'hammer' ? 0.42 : 0.25;
   }
 
-  sfx.goreHit(weaponKind === 'hammer' || isCrit);
+  sfx.impact(weaponKind === 'hammer' || isCrit);
   spawnParticles(e.x + e.w / 2, e.y + e.h / 2, '#e03448', isCrit ? 18 : 10, 270);
   addFloatText(e.x + e.w / 2, e.y - 8, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? '#ffbe42' : '#f5efe6', isCrit);
 
@@ -386,10 +386,10 @@ function hurtPlayer(dmg, knockVx, knockdown = false) {
     addFloatText(player.x + player.w / 2, player.y - 24, 'Перекат • Рывок', '#ffbe42', true);
   }
   cam.shake = 13;
-  sfx.goreHit(true);
+  sfx.impact(true);
   spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#d93848', 18, 260);
   addFloatText(player.x + player.w / 2, player.y - 10, `-${dmg}`, '#ff4d5e', true);
-  if (navigator.vibrate) navigator.vibrate(110);
+  feedback.pulse(110);
 
   if (player.hp <= 0) pendingRoom = 1;
 }

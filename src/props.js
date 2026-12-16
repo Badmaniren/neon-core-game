@@ -44,7 +44,7 @@ function updateProps(dt, pxCenter, pyCenter) {
         c.y = WORLD.FLOOR_Y - 12;
         c.state = 'crashed';
         cam.shake = 15;
-        sfx.goreHit(true); sfx.thunder();
+        sfx.impact(true); sfx.thunder();
         spawnParticles(c.x, c.y, '#ffae38', 36, 380);
         WORLD.enemies.forEach(e => {
           if (Math.abs((e.x + e.w / 2) - c.x) < 135 && e.y + e.h > c.y - 125 &&
@@ -87,13 +87,14 @@ function updateProps(dt, pxCenter, pyCenter) {
     } else stepLoose(orb, 6, 0.4, dt);
     if (attracted && dist < 26) {
       if (orb.type === 'hp') {
-        player.hp = Math.min(player.maxHp, player.hp + orb.val);
-        addFloatText(player.x, player.y - 14, `+${orb.val} HP`, '#68e09c', true);
+        const heal = Math.min(player.maxHp - player.hp, orb.val);
+        player.hp += heal;
+        addFloatText(player.x, player.y - 14, heal ? `+${heal} здоровья` : 'Полное здоровье', '#68e09c', true);
       } else {
         player.souls += orb.val;
-        addFloatText(player.x, player.y - 14, `+${orb.val} ПЕПЕЛ`, '#f2d899');
+        addFloatText(player.x, player.y - 14, `+${orb.val} пепла`, '#f2d899');
       }
-      sfx.jump();
+      sfx.pickup();
       WORLD.lootOrbs.splice(i, 1);
     }
   }

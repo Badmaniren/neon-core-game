@@ -2,12 +2,7 @@
 // flicker and interactive objects change at runtime.
 const Scene = (() => {
   const { sin, cos, round, floor, min, max, abs } = Math;
-  const images = {};
-  for (const name of ['sky','sky-ember','spires','city','stone']) {
-    const img = new Image();
-    img.src = 'src/' + name + '.png';
-    images[name] = img;
-  }
+  const images = Assets.images;
 
   function lightTexture(color) {
     const c = document.createElement('canvas');
@@ -213,5 +208,5 @@ const Scene = (() => {
       ctx.fillStyle='#fffee5';ctx.fillRect(x-2,y-3,3,3);
     }
   }
-  return { background, draw, onScreen, glow, ready: () => Object.values(images).every(i=>i.complete&&i.naturalWidth) };
+  return { background, draw, onScreen, glow };
 })();

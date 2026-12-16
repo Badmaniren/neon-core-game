@@ -103,6 +103,11 @@
   </div>
   <div id="inventory"></div>
   <div class="pause-bottom">
+    <div class="toggles">
+      <button id="toggle-sound">Звук</button>
+      <button id="toggle-shake">Тряска</button>
+      <button id="toggle-haptics">Вибрация</button>
+    </div>
     <button class="primary" id="btn-resume"><svg><use href="#i-play"/></svg>Продолжить</button>
   </div>
 </section>
@@ -113,6 +118,14 @@
   </div>
   <div class="cards" id="cards-container"></div>
 </section>
+<div class="screen" id="loading" role="status">
+  <div class="crest"></div>
+  <div class="kicker">Ashen Blade</div>
+  <p id="load-status">Загрузка…</p>
+  <button class="primary" id="btn-retry" hidden>Повторить</button>
+</div>
+<script src="src/assets.js"></script>
+<script src="src/audio.js"></script>
 <script src="src/controls.js"></script>
 <script src="src/physics.js"></script>
 <script src="src/world.js"></script>
