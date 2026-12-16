@@ -1,0 +1,132 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const game = require('./support/game.cjs');
+
+const column = { type: 'wall', x: 240, y: 200, w: 48, h: 150 };
+const floor = { type: 'floor', x: 0, y: 350, w: 640, h: 90 };
+const ledge = { type: 'plat', x: 40, y: 250, w: 180, h: 22 };
+
+test('one second of jump, run and dash gives the same result from 20 to 144 Hz', () => {
+  function trace(hz) {
+    const { WORLD, player, input, loop } = game();
+    WORLD.platforms = WORLD.platforms.slice(0, 3);
+    Object.assign(input, { jumpHeld: true, jumpBuffer: .16, x: 1 });
+    let peak = 0;
+    for (let frame = 1; frame <= hz; frame++) {
+      loop(1000 * frame / hz);
+      peak = Math.max(peak, WORLD.FLOOR_Y - player.y - player.h);
+    }
+    assert.ok(peak > 110 && peak < 112, 'full jump must clear a platform with margin');
+    const run = player.x;
+    input.dashPressed = true;
+    for (let frame = 1; frame <= hz / 2; frame++) loop(1000 + 1000 * frame / hz);
+    return [run, player.x, player.vx, player.dashCd];
+  }
+  const baseline = trace(120);
+  for (const hz of [20, 30, 60, 90, 144]) assert.deepEqual(trace(hz), baseline, String(hz));
+});
+
+test('long stalls have a bounded catch-up, dash release stops the roll', () => {
+  const { player: p, input, loop } = game();
+  input.dashPressed = true;
+  loop(5000);
+  assert.ok(p.dashTimer > 0 && p.x - 110 <= 69);
+  loop(5100);
+  loop(5200);
+  assert.ok(p.x - 110 < 160);
+  assert.equal(p.vx, 0);
+});
+
+test('swept solids stop thin-wall tunnelling, including from the right and below', () => {
+  const { Physics } = game();
+  const body = { x: 130, y: 240, w: 32, h: 64 };
+  assert.equal(Physics.moveX(body, 400, [column]), 1);
+  assert.equal(body.x, 208);
+  body.x = 384;
+  assert.equal(Physics.moveX(body, -400, [column]), -1);
+  assert.equal(body.x, 288);
+  Object.assign(body, { x: 250, y: 370, vy: -800 });
+  assert.equal(Physics.moveY(body, -200, [column]), null);
+  assert.equal(body.y, 350);
+  assert.equal(body.vy, 0);
+  Object.assign(body, { x: 250, y: 136 });
+  assert.equal(Physics.moveX(body, -40, [column]), 0);
+});
+
+test('one-way contacts choose nearest crossing, never warp to a missed surface', () => {
+  const { Physics } = game();
+  const body = { x: 75, y: 100, w: 32, h: 64 };
+  assert.equal(Physics.moveY(body, 300, [floor, ledge]), ledge);
+  assert.equal(body.y, 186);
+  assert.equal(Physics.moveY(body, 1, [floor, ledge], true), null);
+  assert.equal(Physics.moveY(body, 1, [floor, ledge]), null);
+  assert.equal(Physics.moveY(body, 200, [ledge, floor]), floor);
+  assert.equal(Physics.moveY(body, -200, [ledge, floor]), null);
+  assert.equal(body.y, 86);
+});
+
+test('tap down falls through exactly one level, even after release next tick', () => {
+  const { WORLD, player, input, update, Physics } = game();
+  const upper = WORLD.platforms[4];
+  Object.assign(player, { x: upper.x + 10, y: upper.y - player.h });
+  update(Physics.STEP);
+  input.y = 1;
+  update(Physics.STEP);
+  input.y = 0;
+  assert.equal(player.coyoteTimer, 0);
+  for (let i = 0; i < 65; i++) update(Physics.STEP);
+  assert.equal(player.y + player.h, WORLD.platforms[3].y);
+});
+
+test('coyote jump and buffered landing jump each fire once', () => {
+  const { WORLD, player, input, update, Physics } = game();
+  const surface = WORLD.platforms[3];
+  Object.assign(player, { x: surface.x - player.w + 1, y: surface.y - player.h });
+  update(Physics.STEP);
+  player.vx = -100;
+  input.x = -1;
+  for (let i = 0; i < 8; i++) update(Physics.STEP);
+  assert.ok(!player.grounded && player.coyoteTimer > 0);
+  input.jumpBuffer = .16;
+  update(Physics.STEP);
+  assert.equal(player.vy, -Physics.JUMP_SPEED);
+  assert.equal(player.coyoteTimer + input.jumpBuffer, 0);
+  Object.assign(player, { y: WORLD.FLOOR_Y - player.h - 3, vy: 300, vx: 0 });
+  input.jumpBuffer = .16;
+  for (let i = 0; i < 4; i++) update(Physics.STEP);
+  assert.ok(player.vy < -400);
+  assert.equal(player.coyoteTimer + input.jumpBuffer, 0);
+});
+
+test('clear diagonals over a solid column are visible from either side', () => {
+  const { Physics } = game();
+  assert.ok(Physics.visible(0, 300, 340, 120, [column]));
+  assert.ok(Physics.visible(340, 120, 0, 300, [column]));
+  assert.ok(!Physics.visible(0, 300, 340, 250, [column]));
+  assert.ok(!Physics.visible(268, 100, 268, 300, [column]));
+});
+
+test('500 generated layouts reserve spawn, altar, exit and valid tier spacing', () => {
+  const { WORLD: w, generateRoom, player, Physics } = game();
+  let seed = 113;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let i = 1; i <= 500; i++) {
+    generateRoom(1 + i % 30, player, random);
+    assert.ok(w.enemies.length > 0);
+    for (const p of w.platforms.slice(3)) {
+      assert.ok(p.x > player.x + player.w);
+      assert.ok(p.x + p.w < w.portal.x - 40);
+      if (p.type === 'wall') {
+        assert.ok(Math.abs(w.shrine.x - p.x - p.w / 2) > 120);
+        assert.ok(p.h <= Physics.STEP_HEIGHT + player.h - 14);
+      } else {
+        assert.ok(w.platforms.some(below => below.y > p.y && below.y - p.y <= Physics.STEP_HEIGHT &&
+          Math.min(below.x + below.w, p.x + p.w) - Math.max(below.x, p.x) >= player.w));
+      }
+    }
+    for (const e of w.enemies) {
+      assert.ok(e.x + e.w < w.portal.x);
+      assert.ok(!w.platforms.some(p => p.type === 'wall' && p.x < e.x + e.w && p.x + p.w > e.x));
+    }
+  }
+});

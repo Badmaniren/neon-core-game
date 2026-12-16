@@ -2,33 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const fs = require('node:fs');
-const path = require('node:path');
-
-function game(random = 0) {
-  const element = {
-    style: {}, classList: { add() {}, remove() {} },
-    addEventListener() {}, getContext: () => ({})
-  };
-  const ctx = vm.createContext({
-    document: { getElementById: () => element },
-    navigator: {}, performance: { now: () => 0 },
-    innerWidth: 800, innerHeight: 390, addEventListener() {},
-    requestAnimationFrame() {}, random
-  });
-  ctx.window = ctx;
-  vm.runInContext('Math.random = () => random', ctx);
-  for (const file of ['world.js', 'game.js']) {
-    vm.runInContext(fs.readFileSync(path.join(__dirname, '../src', file), 'utf8'), ctx);
-  }
-  vm.runInContext(`
-    sfx = new Proxy({}, { get: () => () => {} });
-    render = () => {};
-    Object.assign(window, { player, input, cam });
-  `, ctx);
-  ctx.WORLD.enemies = [];
-  return ctx;
-}
+const game = require('./support/game.cjs');
 
 test('lethal shockwave stops the old frame before portal or further hits', () => {
   const { WORLD: w, player: p, input, loop } = game();
@@ -237,7 +211,7 @@ test('mixed layouts allow a continuous route to the portal without combat', () =
       assert.ok(p.x >= w.portal.x, `room ${room}, dt ${dt}, stuck at x ${p.x}`);
       input.x = 0;
       for (let i = 0; i < 1 / dt; i++) g.update(dt);
-      assert.ok(Math.hypot(p.x - w.portal.x, p.y + p.h - w.portal.y) < 85);
+      assert.ok(Math.hypot(p.x - w.portal.x, p.y + p.h - w.portal.y) < 85, JSON.stringify({room,dt,x:p.x,y:p.y,portal:w.portal,last:w.platforms.at(-1)}));
     }
   }
 });

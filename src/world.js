@@ -198,14 +198,7 @@ window.spawnLightningBolt = function(x1, y1, x2, y2) {
 };
 
 window.hasLineOfSight = function(x1, y1, x2, y2) {
-  const minX = Math.min(x1, x2), maxX = Math.max(x1, x2);
-  const minY = Math.min(y1, y2), maxY = Math.max(y1, y2);
-  for (const p of WORLD.platforms) {
-    if (p.type === 'wall') {
-      if (maxX > p.x && minX < p.x + p.w && maxY > p.y + 4 && minY < p.y + p.h - 4) return false;
-    }
-  }
-  return true;
+  return Physics.visible(x1, y1, x2, y2, WORLD.platforms);
 };
 
 function createHangingChain(anchorX, anchorY, links = 9) {
@@ -216,7 +209,7 @@ function createHangingChain(anchorX, anchorY, links = 9) {
   WORLD.chains.push({ anchorX, anchorY, nodes });
 }
 
-window.generateRoom = function(num, player) {
+window.generateRoom = function(num, player, random = Math.random) {
   const W = WORLD;
   W.roomIndex = num;
   W.platforms = [];
@@ -236,7 +229,8 @@ window.generateRoom = function(num, player) {
   W.shockwaves = [];
 
   const isBossRoom = (num % 3 === 0);
-  W.roomWidth = isBossRoom ? 1300 : (1950 + num * 180);
+  // Limit the cost and walk back to a missed enemy in late rooms.
+  W.roomWidth = isBossRoom ? 1300 : 2300 + Math.min(1400, (num - 1) * 160);
   const fy = W.FLOOR_Y;
 
   // Заранее резервируем чистую зону под Алтарь Предков в центре зала!
@@ -257,8 +251,8 @@ window.generateRoom = function(num, player) {
 
   // При vy = -575 и g = 1520 полный прыжок даёт минимум 108 px.
   // Для захвата колонны достаточно поднять плечи (50 px над ступнями).
-  const stepHeight = 100;
-  const columnHeight = 150;
+  const stepHeight = Physics.STEP_HEIGHT;
+  const columnHeight = Physics.COLUMN_HEIGHT;
   if (isBossRoom) {
     W.platforms.push({ x: 180, y: fy - stepHeight, w: 192, h: 22, type: 'plat' });
     W.platforms.push({ x: W.roomWidth - 372, y: fy - stepHeight, w: 192, h: 22, type: 'plat' });
@@ -270,39 +264,46 @@ window.generateRoom = function(num, player) {
     const bossHp = 450 + num * 140;
     W.enemies.push(createEnemyObj('boss', W.roomWidth - 280, fy, num, bossHp));
   } else {
-    let cursorX = 300;
-    while (cursorX < W.roomWidth - 380) {
-      // ГАРАНТИЯ ЧИСТОГО АЛТАРЯ: если секция попадает на зону Алтаря (shrineX ± 130), пропускаем стены!
-      if (Math.abs(cursorX + 100 - shrineX) < 150) {
-        W.platforms.push({ x: shrineX - 96, y: fy - stepHeight, w: 192, h: 22, type: 'plat' });
-        cursorX = shrineX + 150;
-        continue;
+    // Build outwards from reserved spaces, so even the widest section
+    // never covers the altar or the approach to the exit.
+    let last = -1;
+    let repeats = 0;
+    const lane = (start, end) => {
+      const count = Math.floor((end - start) / 350);
+      const spacing = (end - start) / count;
+      for (let i = 0; i < count; i++) {
+        let pattern = Math.floor(random() * 3);
+        if (pattern === last && repeats >= 2) pattern = (pattern + 1 + Math.floor(random() * 2)) % 3;
+        repeats = pattern === last ? repeats + 1 : 1;
+        last = pattern;
+        const x = Math.floor(start + i * spacing + random() * (spacing - 350));
+        const enemy = (dx, height) => W.enemies.push(createEnemyObj(randomType(random), x + dx, fy - height, num));
+        const ledge = (dx, height, w) => W.platforms.push({ x: x + dx, y: fy - height, w, h: 22, type: 'plat' });
+        const barrel = (dx, height) => W.barrels.push({ x: x + dx, y: fy - height - 32, w: 26, h: 32, hp: 1 });
+        const lamp = (dx, height) => W.chandeliers.push({ x: x + dx, y: fy - height, anchorY: 10, vy: 0, state: 'hanging' });
+        if (pattern === 0) {
+          ledge(0, stepHeight, 192);
+          ledge(96, 2 * stepHeight, 160);
+          lamp(95, 270);
+          enemy(80, stepHeight);
+          barrel(20, 0);
+        } else if (pattern === 1) {
+          W.platforms.push({ x: x + 32, y: fy - columnHeight, w: 48, h: columnHeight, type: 'wall' });
+          ledge(144, stepHeight, 176);
+          enemy(205, stepHeight);
+          barrel(165, stepHeight);
+        } else {
+          ledge(0, stepHeight, 256);
+          lamp(128, 265);
+          enemy(110, stepHeight);
+          enemy(160, 0);
+        }
+        if (random() < 0.72) enemy(260, 0);
       }
-
-      const pat = Math.floor(Math.random() * 3);
-      if (pat === 0) {
-        W.platforms.push({ x: cursorX, y: fy - stepHeight, w: 192, h: 22, type: 'plat' });
-        W.platforms.push({ x: cursorX + 96, y: fy - 2 * stepHeight, w: 160, h: 22, type: 'plat' });
-        W.chandeliers.push({ x: cursorX + 95, y: fy - 270, anchorY: 10, vy: 0, state: 'hanging' });
-        W.enemies.push(createEnemyObj( randomType(), cursorX + 80, fy - stepHeight, num ));
-        W.barrels.push({ x: cursorX + 20, y: fy - 32, w: 26, h: 32, hp: 1 });
-        cursorX += 350;
-      } else if (pat === 1) {
-        // Колонна для Wall-Jump, Сальто от стены и Ledge-Grab!
-        W.platforms.push({ x: cursorX + 32, y: fy - columnHeight, w: 48, h: columnHeight, type: 'wall' });
-        W.platforms.push({ x: cursorX + 144, y: fy - stepHeight, w: 176, h: 22, type: 'plat' });
-        W.enemies.push(createEnemyObj( randomType(), cursorX + 205, fy - stepHeight, num ));
-        W.barrels.push({ x: cursorX + 165, y: fy - stepHeight - 32, w: 26, h: 32, hp: 1 });
-        cursorX += 380;
-      } else {
-        W.platforms.push({ x: cursorX, y: fy - stepHeight, w: 256, h: 22, type: 'plat' });
-        W.chandeliers.push({ x: cursorX + 128, y: fy - 265, anchorY: 10, vy: 0, state: 'hanging' });
-        W.enemies.push(createEnemyObj( randomType(), cursorX + 110, fy - stepHeight, num ));
-        W.enemies.push(createEnemyObj( randomType(), cursorX + 160, fy, num ));
-        cursorX += 360;
-      }
-      if (Math.random() < 0.85) W.enemies.push(createEnemyObj( randomType(), cursorX - 110, fy, num ));
-    }
+    };
+    lane(300, shrineX - 124);
+    W.platforms.push({ x: shrineX - 96, y: fy - stepHeight, w: 192, h: 22, type: 'plat' });
+    lane(shrineX + 124, W.roomWidth - 260);
   }
 
   if (player) {
@@ -312,8 +313,8 @@ window.generateRoom = function(num, player) {
   }
 };
 
-function randomType() {
-  const r = Math.random();
+function randomType(random) {
+  const r = random();
   return r < 0.45 ? 'stalker' : (r < 0.8 ? 'warden' : 'wraith');
 }
 

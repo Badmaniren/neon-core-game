@@ -13,7 +13,7 @@ resize();
 
 // Приближенная камера (VIEW_H = 390), чтобы все суставы, кисти, раны и стопы были крупными и чёткими!
 const VIEW_H = 390;
-const GRAVITY = 1520;
+const GRAVITY = Physics.GRAVITY;
 let hitstopTimer = 0;
 const cam = { x: 0, y: 0, shake: 0 };
 
@@ -123,6 +123,7 @@ const newPlayerState = () => ({
   ledgeGrab: null,
   grabCooldown: 0,
   climbing: false,
+  variableJump: false,
   skidTimer: 0,         // Тормозной путь по инерции!
   skidDir: 0,
   offBalanceTimer: 0,   // Перевес тяжёлого оружия при промахе
@@ -475,6 +476,7 @@ function openRelicModal() {
 function update(dt) {
   if (pendingRoom !== null || pausedForModal) return;
   if (hitstopTimer > 0) { hitstopTimer -= dt; return; }
+  simulationTime += dt;
 
   if (input.jumpBuffer > 0) input.jumpBuffer -= dt;
   if (player.coyoteTimer > 0) player.coyoteTimer -= dt;
@@ -484,7 +486,14 @@ function update(dt) {
     player.comboWindow -= dt;
     if (player.comboWindow <= 0) player.comboStep = 0;
   }
-  if (player.dashTimer > 0) player.dashTimer -= dt;
+  if (player.dashTimer > 0) {
+    player.dashTimer -= dt;
+    if (player.dashTimer <= 0) {
+      // Do not carry the full roll impulse into walking or air control.
+      player.vx = Math.sign(player.vx) * Math.min(Math.abs(player.vx), player.moveSpeed * Math.abs(input.x));
+      player.flipAngle = 0;
+    }
+  }
   if (player.dashCd > 0) player.dashCd -= dt;
   if (player.parryWindow > 0) player.parryWindow -= dt;
   if (player.parryCd > 0) player.parryCd -= dt;
@@ -600,42 +609,25 @@ function update(dt) {
   }
   input.atkPressed = false;
 
-  // 4. ФИЗИКА РАЗГОНА И НАСТОЯЩЕГО ТОРМОЗНОГО ПУТИ (SKID SLIDE)!
-  if (player.dashTimer <= 0 && player.atkTimer <= 0 && player.parryWindow <= 0 && !player.knockdown && player.offBalanceTimer <= 0) {
-    if (player.skidTimer > 0) {
-      // ВО ВРЕМЯ ЗАНОСА РЫЦАРЬ СКОЛЬЗИТ ПО ИНЕРЦИИ В СТАРУЮ СТОРОНУ, ТОРМОЗЯ ПОДОШВАМИ О КАМЕНЬ!
-      player.vx *= Math.pow(0.015, dt); // плавное гашение инерции на 30-40px пути
-      if (Math.random() < 0.65) {
-        spawnParticles(player.x + player.w / 2 + player.skidDir * 10, player.y + player.h, '#ffbe42', 2, 95, 260);
-        spawnParticles(player.x + player.w / 2, player.y + player.h, '#9296a0', 2, 70, 180);
-      }
-      if (Math.abs(player.vx) < 45 || player.skidTimer <= 0.02) {
-        player.skidTimer = 0;
-        player.facing = -player.skidDir;
-        player.vx = player.facing * 90; // взрывной старт в новую сторону после остановки!
-      }
-    } else if (input.x !== 0) {
-      const desiredDir = Math.sign(input.x);
-      // Если разогнались > 215 и резко тянем стик назад -> НАЧИНАЕМ ТОРМОЗНОЙ ЗАНОС!
-      if (player.grounded && Math.abs(player.vx) > 215 && desiredDir !== Math.sign(player.vx)) {
-        player.skidTimer = 0.24;
-        player.skidDir = Math.sign(player.vx); // продолжаем ехать туда, куда несла инерция!
-        sfx.step();
-      } else {
-        player.facing = desiredDir;
-        const accel = player.grounded ? 820 : 620;
-        const targetVx = input.x * player.moveSpeed;
-        if (player.vx < targetVx) player.vx = Math.min(targetVx, player.vx + accel * dt);
-        else if (player.vx > targetVx) player.vx = Math.max(targetVx, player.vx - accel * dt);
-      }
+  // Short, cancellable braking on a grounded reversal. Releasing the
+  // stick never accelerates the player in the opposite direction.
+  if (player.dashTimer <= 0) {
+    if (player.atkTimer > 0 || player.offBalanceTimer > 0 || player.knockdown || player.parryWindow > 0) {
+      player.vx *= Math.exp(-4 * dt);
     } else {
-      // Естественное трение при остановке
-      const decel = player.grounded ? 1150 : 300;
-      if (Math.abs(player.vx) <= decel * dt) player.vx = 0;
-      else player.vx -= Math.sign(player.vx) * decel * dt;
+      const dir = Math.sign(input.x);
+      const reversing = dir && player.grounded && player.vx * dir < 0;
+      if (!reversing) player.skidTimer = 0;
+      if (reversing && player.skidTimer <= 0 && Math.abs(player.vx) > 215) {
+        player.skidTimer = 0.13;
+        player.skidDir = -dir;
+        sfx.step();
+        spawnParticles(player.x + player.w / 2, player.y + player.h, '#baa483', 6, 95, 260);
+      }
+      if (dir && player.skidTimer <= 0) player.facing = dir;
+      const accel = player.grounded ? (reversing ? 2450 : dir ? 1550 : 2050) : (dir ? 930 : 300);
+      player.vx = Physics.approach(player.vx, player.moveSpeed * input.x, accel * dt);
     }
-  } else if ((player.atkTimer > 0 && !player.downSmash) || player.offBalanceTimer > 0 || player.knockdown) {
-    player.vx *= Math.pow(0.03, dt);
   }
 
   // Наклон корпуса от ускорения и заноса
@@ -662,12 +654,12 @@ function update(dt) {
   // 5. Гравитация и Wall-Slide
   if (player.dashTimer <= 0) {
     let g = GRAVITY;
-    if (player.vy < 0 && !input.jumpHeld && !player.climbing) g *= 2.3;
+    if (player.vy < 0 && player.variableJump && !input.jumpHeld) g *= 2.3;
     if (player.vy > 0) g *= 1.22;
     player.vy = Math.min(920, player.vy + g * dt);
 
-    if (player.vy >= 0) player.climbing = false;
-    if (player.grabCooldown <= 0 && player.wallDir !== 0 && !player.grounded && player.vy > 95 && Math.sign(input.x) === player.wallDir) {
+    if (player.vy >= 0) player.variableJump = player.climbing = false;
+    if (input.y <= 0 && !player.downSmash && !player.knockdown && player.grabCooldown <= 0 && player.wallDir !== 0 && !player.grounded && player.vy > 95 && Math.sign(input.x) === player.wallDir) {
       player.vy = 95;
       player.isWallFlipping = false;
       if (Math.random() < 0.4) spawnParticles(player.x + (player.wallDir > 0 ? player.w : 0), player.y + 24, '#7b849b', 1, 40, 120);
@@ -677,7 +669,8 @@ function update(dt) {
   // 6. Прыжок + САЛЬТО С ГРУППИРОВКОЙ ПРИ ОТСКОКЕ ОТ СТЕНЫ!
   if (input.jumpBuffer > 0 && player.dashTimer <= 0 && !player.knockdown && player.offBalanceTimer <= 0) {
     if (player.grounded || player.coyoteTimer > 0) {
-      player.vy = -575;
+      player.vy = -Physics.JUMP_SPEED;
+      player.variableJump = true;
       player.grounded = false;
       player.coyoteTimer = 0;
       player.skidTimer = 0;
@@ -689,6 +682,7 @@ function update(dt) {
       player.grabCooldown = 0.25;
       // ОТСКОК ОТ СТЕНЫ С ЗАКРУТКОЙ В САЛЬТО НАЗАД!
       player.vy = -555;
+      player.variableJump = true;
       player.vx = -player.wallDir * 410;
       player.facing = -player.wallDir;
       player.wallDir = 0;
@@ -700,86 +694,44 @@ function update(dt) {
     }
   }
 
-  // 7. Горизонтальная коллизия и захват уступа
-  player.x += player.vx * dt;
-  player.wallDir = 0;
-  for (const p of WORLD.platforms) {
-    if (p.type === 'wall') {
-      if (rectOverlap(player.x, player.y + 4, player.w, player.h - 8, p.x, p.y, p.w, p.h)) {
-        if (player.vx > 0 || (player.x + player.w / 2 < p.x + p.w / 2)) {
-          player.x = p.x - player.w;
-          player.wallDir = 1;
-        } else {
-          player.x = p.x + p.w;
-          player.wallDir = -1;
-        }
-        // При подъёме сохраняем импульс до выхода над кромкой даже без стика.
-        if (!player.climbing) player.vx = 0;
-        player.skidTimer = 0;
-      }
-    }
+  const wasGrounded = player.grounded;
+  player.wallDir = Physics.moveX(player, player.vx * dt, WORLD.platforms);
+  if (player.wallDir) {
+    if (!player.climbing) player.vx = 0;
+    player.skidTimer = 0;
+  }
+  const impactVy = player.vy;
+  const dropping = input.y > 0 && !player.downSmash && !player.knockdown && player.dashTimer <= 0;
+  const support = Physics.moveY(player, player.vy * dt, WORLD.platforms, dropping);
+  player.grounded = Boolean(support);
+  if (support) {
+    landOn(support.y, impactVy);
+  } else if (wasGrounded && dropping) {
+    player.coyoteTimer = 0;
+    player.grabCooldown = 0.23;
   }
 
-  // Только при спуске и движении к внешней кромке. Сначала разрешаем все коллизии стен.
   const dir = Math.sign(input.x);
   if (dir && input.y <= 0 && !player.grounded && player.vy > 0 && player.vx * dir >= 0 &&
       player.grabCooldown <= 0 && player.dashTimer <= 0 && !player.knockdown &&
       !player.downSmash && player.atkTimer <= 0 && player.offBalanceTimer <= 0) {
-    for (const p of WORLD.platforms) {
-      if (p.type === 'floor' || Math.abs(player.y + 14 - p.y) >= 22) continue;
-      const cornerX = dir > 0 ? p.x : p.x + p.w;
-      const gap = dir > 0 ? cornerX - player.x - player.w : player.x - cornerX;
-      if (gap < -2 || gap >= 18) continue;
-      player.x = dir > 0 ? cornerX - player.w : cornerX;
-      player.y = p.y - 6;
-      player.ledgeGrab = { x: player.x, y: player.y, cornerX, cornerY: p.y, dir };
+    const grab = Physics.ledge(player, dir, WORLD.platforms);
+    if (grab) {
+      player.ledgeGrab = grab;
+      player.x = grab.x;
+      player.y = grab.y;
       player.facing = dir;
       player.vx = player.vy = player.wallDir = player.coyoteTimer = 0;
       player.isWallFlipping = false;
       player.flipAngle = 0;
       sfx.step();
-      updateWorldEntities(dt);
-      return;
     }
-  }
-
-  // 8. Вертикальная коллизия
-  const prevBottom = player.y + player.h;
-  const impactVy = player.vy;
-  player.y += player.vy * dt;
-  player.grounded = false;
-
-  for (const p of WORLD.platforms) {
-    if (p.type === 'plat') {
-      if (player.vy >= 0 && prevBottom <= p.y + 15 && !(input.y > 0.55) &&
-          player.x + player.w > p.x + 2 && player.x < p.x + p.w - 2 &&
-          player.y + player.h >= p.y && player.y + player.h <= p.y + 28) {
-        landOn(p.y, impactVy);
-      }
-    } else if (p.type === 'floor' || p.type === 'wall') {
-      if (rectOverlap(player.x + 2, player.y, player.w - 4, player.h, p.x, p.y, p.w, p.h)) {
-        if (player.vy >= 0 && prevBottom <= p.y + 24) {
-          landOn(p.y, impactVy);
-        } else if (player.vy < 0 && player.y >= p.y + p.h - 24) {
-          player.y = p.y + p.h;
-          player.vy = 0;
-        } else if (p.type === 'floor') {
-          landOn(p.y, impactVy);
-        }
-      }
-    }
-  }
-
-  if (player.y > WORLD.FLOOR_Y + 80) {
-    player.y = WORLD.FLOOR_Y - player.h - 2;
-    player.vy = 0; player.grounded = true;
-    resetScarf();
   }
 
   function landOn(surfaceY, vyBefore) {
-    player.y = surfaceY - player.h;
+    player.variableJump = player.climbing = false;
     player.isWallFlipping = false;
-    player.flipAngle = 0;
+    if (player.dashTimer <= 0) player.flipAngle = 0;
     if (vyBefore > 220) {
       player.squashY = Math.max(0.7, 1.0 - (vyBefore / 1600));
       sfx.step();
@@ -798,8 +750,6 @@ function update(dt) {
         }
       });
     }
-    player.vy = 0;
-    player.grounded = true;
     player.coyoteTimer = 0.13;
   }
 
@@ -818,7 +768,7 @@ function updateWorldEntities(dt) {
   let leadY = player.y + 16;
   player.scarf.forEach((node, idx) => {
     node.x += (leadX - node.x - player.facing * 5) * Math.min(1, dt * (24 - idx * 2));
-    node.y += (leadY - node.y + Math.sin(performance.now() * 0.015 + idx) * 1.8) * Math.min(1, dt * 20);
+    node.y += (leadY - node.y + Math.sin(simulationTime * 15 + idx) * 1.8) * Math.min(1, dt * 20);
     const dist = Math.hypot(node.x - leadX, node.y - leadY);
     if (dist > 15) {
       const ang = Math.atan2(node.y - leadY, node.x - leadX);
@@ -1039,29 +989,13 @@ function updateWorldEntities(dt) {
       }
     }
 
-    e.x += e.vx * dt;
-    for (const p of WORLD.platforms) {
-      if (p.type === 'wall' && rectOverlap(e.x, e.y + 4, e.w, e.h - 8, p.x, p.y, p.w, p.h)) {
-        e.x = (e.vx > 0 || (e.x + e.w / 2 < p.x + p.w / 2)) ? p.x - e.w : p.x + p.w;
-        e.vx = 0;
-      }
-    }
-
-    if (e.type !== 'wraith') {
-      const prevEBottom = e.y + e.h;
-      e.vy = Math.min(800, e.vy + GRAVITY * dt);
-      e.y += e.vy * dt;
-      for (const p of WORLD.platforms) {
-        if (e.vy >= 0 && prevEBottom <= p.y + 18 &&
-            e.x + e.w > p.x + 2 && e.x < p.x + p.w - 2 &&
-            e.y + e.h >= p.y && e.y + e.h <= p.y + 30) {
-          e.y = p.y - e.h; e.vy = 0;
-        }
-      }
-      if (e.y > WORLD.FLOOR_Y - e.h) { e.y = WORLD.FLOOR_Y - e.h; e.vy = 0; }
-    } else {
+    if (Physics.moveX(e, e.vx * dt, WORLD.platforms)) e.vx = 0;
+    if (e.type === 'wraith') {
       const targetY = Math.min(WORLD.FLOOR_Y - e.h - 10, player.y - 6);
-      e.y += (targetY - e.y) * dt * 2.5;
+      Physics.moveY(e, (targetY - e.y) * dt * 2.5, WORLD.platforms, true);
+    } else {
+      e.vy = Math.min(800, e.vy + GRAVITY * dt);
+      e.grounded = !!Physics.moveY(e, e.vy * dt, WORLD.platforms);
     }
   }
 
@@ -1116,7 +1050,6 @@ function updateWorldEntities(dt) {
   cam.y += (targetCamY - cam.y) * Math.min(1, dt * 7);
   if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 28);
 
-  updateHUD();
 }
 
 function hurtPlayer(dmg, knockVx, knockdown = false) {
@@ -1126,7 +1059,9 @@ function hurtPlayer(dmg, knockVx, knockdown = false) {
   player.vx = knockVx;
   player.vy = knockdown ? -310 : -200;
   player.ledgeGrab = null;
-  player.climbing = false;
+  player.variableJump = player.climbing = false;
+  player.grounded = false;
+  player.coyoteTimer = 0;
   player.grabCooldown = 0.35;
   if (knockdown) {
     player.knockdown = true;
@@ -1721,14 +1656,33 @@ function drawArticulatedEnemy(e, now) {
 }
 
 enterRoom(1);
+// Bound catch-up after long stalls. All gameplay uses the same 120 Hz ticks,
+// including low-refresh WebViews. Never step a second room in the same frame.
 let prev = performance.now();
+let accumulator = 0;
+let simulationTime = 0;
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.033, (now - prev) / 1000);
+  const elapsed = Math.max(0, Math.min(0.1, (now - prev) / 1000));
   prev = now;
-  // Меняем мир только в начале следующего кадра, вне обхода объектов.
-  if (pendingRoom !== null) enterRoom(pendingRoom);
-  else update(dt);
+  if (pendingRoom !== null) {
+    enterRoom(pendingRoom);
+    accumulator = 0;
+  } else if (pausedForModal) {
+    accumulator = 0;
+    return;
+  } else {
+    accumulator += elapsed;
+    while (accumulator + 1e-9 >= Physics.STEP) {
+      accumulator -= Physics.STEP;
+      update(Physics.STEP);
+      if (pendingRoom !== null || pausedForModal) {
+        accumulator = 0;
+        break;
+      }
+    }
+  }
+  updateHUD();
   render();
 }
 requestAnimationFrame(loop);

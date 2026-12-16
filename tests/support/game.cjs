@@ -1,0 +1,64 @@
+// Run the same classic scripts as index.html. Replace canvas, audio and
+// browser event sources only. Browser smoke tests exercise the real DOM.
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.join(__dirname, '../..');
+const sources = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const scripts = [...sources.matchAll(/<script src="(src\/[^"]+)"/g)]
+  .map(m => m[1])
+  .filter(name => !['src/sprites.js', 'src/renderer.js', 'src/scenery.js'].includes(name))
+  .map(filename => new vm.Script(fs.readFileSync(path.join(root, filename), 'utf8'), { filename }));
+
+function target() {
+  const events = {};
+  return {
+    addEventListener(type, callback) { (events[type] ||= []).push(callback); },
+    fire(type, props = {}) {
+      for (const cb of events[type] || []) cb({ preventDefault() {}, ...props });
+    }
+  };
+}
+
+function element() {
+  const classes = new Set();
+  return {
+    ...target(), style: {}, dataset: {},
+    classList: {
+      add: c => classes.add(c), remove: c => classes.delete(c),
+      toggle: (c, on) => on ? classes.add(c) : classes.delete(c),
+      contains: c => classes.has(c)
+    },
+    children: [],
+    appendChild(child) { this.children.push(child); },
+    getContext: () => ({}),
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 150, height: 150 }),
+    setPointerCapture() {}, setAttribute() {}, focus() {}
+  };
+}
+
+function game(random = 0) {
+  const elements = {};
+  const ctx = vm.createContext({
+    document: {
+      ...target(),
+      createElement: element,
+      getElementById: id => elements[id] ||= element(),
+    },
+    ...target(), navigator: {}, performance: { now: () => 0 },
+    innerWidth: 800, innerHeight: 390,
+    requestAnimationFrame() {}, random
+  });
+  ctx.window = ctx;
+  vm.runInContext('Math.random = () => random', ctx);
+  for (const script of scripts) script.runInContext(ctx);
+  vm.runInContext(`
+    sfx = new Proxy({}, { get: () => () => {} });
+    window.render = () => {};
+    Object.assign(window, { player, input, cam, Physics });
+  `, ctx);
+  ctx.WORLD.enemies = [];
+  return ctx;
+}
+
+module.exports = game;
