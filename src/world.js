@@ -200,18 +200,27 @@ window.generateRoom = function(num, player, random = Math.random) {
         repeats = pattern === last ? repeats + 1 : 1;
         last = pattern;
         const x = Math.floor(start + i * spacing + random() * (spacing - 350));
-        const enemy = (dx, height) => W.enemies.push(createEnemyObj(randomType(random), x + dx, fy - height, num));
-        const ledge = (dx, height, w) => W.platforms.push({ x: x + dx, y: fy - height, w, h: 22, type: 'plat' });
-        const barrel = (dx, height) => W.barrels.push({ x: x + dx, y: fy - height - 32, w: 26, h: 32, hp: 1 });
-        const lamp = (dx, height) => W.chandeliers.push({ x: x + dx, y: fy - height, anchorY: 10, vy: 0, state: 'hanging' });
+        // Mirroring whole sections keeps the gaps, supports and spawns paired.
+        // Always leave the first section facing away from the entrance.
+        const mirrored = num > 1 && (start !== 300 || i > 0) && random() < .5;
+        const place = (dx, width = 0) => x + (mirrored ? 320 - dx - width : dx);
+        const enemy = (dx, height) => {
+          const e = createEnemyObj(randomType(random), 0, fy - height, num);
+          e.x = place(dx, e.w);
+          W.enemies.push(e);
+        };
+        const ledge = (dx, height, w) => W.platforms.push({ x: place(dx, w), y: fy - height, w, h: 22, type: 'plat' });
+        const barrel = (dx, height) => W.barrels.push({ x: place(dx, 26), y: fy - height - 32, w: 26, h: 32, hp: 1 });
+        const lamp = (dx, height) => W.chandeliers.push({ x: place(dx), y: fy - height, anchorY: 10, vy: 0, state: 'hanging' });
         if (pattern === 0) {
           ledge(0, stepHeight, 192);
           ledge(96, 2 * stepHeight, 160);
           lamp(95, 270);
-          enemy(80, stepHeight);
+          if (num > 1 && random() < .42) enemy(142, 2 * stepHeight);
+          else enemy(80, stepHeight);
           barrel(20, 0);
         } else if (pattern === 1) {
-          W.platforms.push({ x: x + 32, y: fy - columnHeight, w: 48, h: columnHeight, type: 'wall' });
+          W.platforms.push({ x: place(32, 48), y: fy - columnHeight, w: 48, h: columnHeight, type: 'wall' });
           ledge(144, stepHeight, 176);
           enemy(205, stepHeight);
           barrel(165, stepHeight);
@@ -229,6 +238,9 @@ window.generateRoom = function(num, player, random = Math.random) {
     lane(shrineX + 124, W.roomWidth - 260);
   }
 
+  // Flames peeking through a solid rim would read as a hazard.
+  W.torches = W.torches.filter(t => !W.platforms.some(p => p.type === 'wall' &&
+    t.x > p.x - 15 && t.x < p.x + p.w + 15));
   if (player) {
     player.x = 110;
     player.y = fy - player.h;

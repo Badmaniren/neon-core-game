@@ -127,6 +127,11 @@ test('500 generated layouts reserve spawn, altar, exit and valid tier spacing', 
     for (const e of w.enemies) {
       assert.ok(e.x + e.w < w.portal.x);
       assert.ok(!w.platforms.some(p => p.type === 'wall' && p.x < e.x + e.w && p.x + p.w > e.x));
+      assert.ok(w.platforms.some(p => p.y === e.y + e.h &&
+        p.x <= e.x && p.x + p.w >= e.x + e.w), 'a flipped spawn must still have a support');
+    }
+    for (const t of w.torches) {
+      assert.ok(!w.platforms.some(p => p.type === 'wall' && t.x > p.x - 15 && t.x < p.x + p.w + 15));
     }
   }
 });

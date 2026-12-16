@@ -214,8 +214,8 @@ bridge(gallery,0,1488,298,'2b2141');
 bridge(gallery,0,1488,355,'231e3a');
 for(let x=0;x<1488;x+=124) {
   const h=int(68,122);
-  tower(gallery,x,346,27,h,'2b2543',2);
-  tower(gallery,x+12,346,14,h-23,'25223f',2);
+  tower(gallery,x,359,27,h+13,'2b2543',2);
+  tower(gallery,x+12,359,14,h-10,'25223f',2);
 }
 observatory(gallery,488,226);
 observatory(gallery,1183,249);
