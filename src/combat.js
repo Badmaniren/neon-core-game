@@ -25,6 +25,24 @@ function startRoll() {
   if (recovery) addFloatText(player.x + player.w / 2, player.y - 18, 'Перекат', '#a2e2ef', true);
 }
 
+const PARRY_DURATION = .28;
+
+function canParry() {
+  return player.atkTimer <= 0 && !player.downSmash && !player.knockdown &&
+    !player.ledgeGrab && player.offBalanceTimer <= 0 && player.parryCd <= 0 && player.dashTimer <= 0;
+}
+
+// Leave several ticks for the input to arrive before the window expires.
+// Only recommend a block that can be made now against a reachable strike.
+function parryCue(e) {
+  if (e.state !== 'windup' || e.timer > PARRY_DURATION - .035 || !canParry()) return false;
+  const dx = player.x + player.w / 2 - e.x - e.w / 2;
+  const dy = player.y + player.h / 2 - e.y - e.h / 2;
+  return dx * e.facing >= -8 && Math.abs(dx) <= ENEMY_STYLE[e.type].range &&
+    Math.abs(dy) < 53 && hasLineOfSight(e.x + e.w / 2, e.y + e.h / 2,
+      player.x + player.w / 2, player.y + player.h / 2);
+}
+
 function updateActions(dt) {
   if (player.knockdown) {
     player.knockdownTimer -= dt;
@@ -61,8 +79,8 @@ function updateActions(dt) {
   }
 
   const free = player.atkTimer <= 0 && !player.downSmash && !player.knockdown && player.offBalanceTimer <= 0;
-  if (free && input.parryPressed && player.parryCd <= 0) {
-    player.parryWindow = 0.28;
+  if (input.parryPressed && canParry()) {
+    player.parryWindow = PARRY_DURATION;
     player.parryCd = player.parryCdMax;
     player.skidTimer = 0;
     if (input.x) player.facing = Math.sign(input.x);
@@ -186,7 +204,7 @@ function executeWeaponImpact() {
       const dmg = Math.round(player.dmg * (isFinisher ? 1.5 : 1.0) * (isCrit ? 1.65 : 1.0) * stunnedBonus);
 
       // Локальная точка раны на теле врага
-      const relX = (Math.random() - 0.5) * (e.w * 0.45);
+      const relX = (fxRandom() - 0.5) * (e.w * 0.45);
       const relY = player.comboStep === 1 ? 6 : (player.comboStep === 2 ? -10 : 12);
       if (e.wounds.length < 6) {
         e.wounds.push({ rx: relX, ry: relY, type: isHammer ? 'crush' : 'cut' });
@@ -264,10 +282,6 @@ function executeWeaponImpact() {
 
 function spillEnemyGuts(e) {
   e.gutsSpilled = true;
-  e.gutNodes = [];
-  for (let i = 0; i < 5; i++) {
-    e.gutNodes.push({ x: e.x + e.w / 2, y: e.y + e.h * 0.55 + i * 5, vx: (Math.random() - 0.5) * 90 });
-  }
   spawnParticles(e.x + e.w / 2, e.y + e.h * 0.55, '#d46a7e', 14, 210);
   addFloatText(e.x + e.w / 2, e.y - 20, 'Кровотечение', '#e03448', true);
 }
@@ -289,7 +303,7 @@ function applyAnatomyDamage(e, dmg, knockVx, isCrit, weaponKind) {
   addFloatText(e.x + e.w / 2, e.y - 8, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? '#ffbe42' : '#f5efe6', isCrit);
 
   if (WORLD.bloodStains.length < 75) {
-    WORLD.bloodStains.push({ x: e.x + Math.random() * e.w, y: WORLD.FLOOR_Y, w: 8 + Math.random() * 14 });
+    WORLD.bloodStains.push({ x: e.x + fxRandom() * e.w, y: WORLD.FLOOR_Y, w: 8 + fxRandom() * 14 });
   }
 
   if (e.hp <= 0) finishEnemy(e, knockVx, weaponKind);
@@ -307,7 +321,7 @@ function finishEnemy(e, knockVx, weaponKind) {
     // МЕЧ / КИНЖАЛЫ -> РАЗРУБАНИЕ ТЕЛА ПОПОЛАМ (Верхняя половина и таз с ногами разлетаются!)
     WORLD.corpses.push({
       x: cx, y: e.y + 16,
-      vx: dir * (240 + Math.random() * 120), vy: -290,
+      vx: dir * (240 + fxRandom() * 120), vy: -290,
       rot: 0, vrot: dir * 11,
       kind: 'upperBody', enemyType: e.type
     });

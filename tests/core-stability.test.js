@@ -215,3 +215,17 @@ test('mixed layouts allow a continuous route to the portal without combat', () =
     }
   }
 });
+
+test('cosmetic activity cannot alter combat rolls, loot or future room choices', () => {
+  const g = game(.55);
+  const rolls = vm.runInContext(`(() => {
+    let draws = 0;
+    Math.random = () => { draws++; return .43; };
+    spawnParticles(0, 0, '#ffffff', 340);
+    spawnLightningBolt(0, 0, 50, 40);
+    createEnemyObj('warden', 170, WORLD.FLOOR_Y, 1);
+    for (let i=0; i<240; i++) update(Physics.STEP);
+    return draws;
+  })()`, g);
+  assert.equal(rolls, 0);
+});

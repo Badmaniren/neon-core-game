@@ -54,7 +54,6 @@ const newPlayerState = () => ({
   climbing: false,
   variableJump: false,
   skidTimer: 0,         // Тормозной путь по инерции!
-  skidDir: 0,
   offBalanceTimer: 0,   // Перевес тяжёлого оружия при промахе
   knockdown: false,
   knockdownTimer: 0,
@@ -78,7 +77,6 @@ const newPlayerState = () => ({
   // Кинематика суставов
   stepPhase: 0,
   lastStepSign: 1,
-  torsoLean: 0,
   squashY: 1.0,
   flipAngle: 0,         // Угол сальто при отскоке от стены или кувырке!
   isWallFlipping: false,// Настоящее сальто назад с группировкой при Wall-Jump!
@@ -213,7 +211,6 @@ function update(dt) {
       if (!reversing) player.skidTimer = 0;
       if (reversing && player.skidTimer <= 0 && Math.abs(player.vx) > 215) {
         player.skidTimer = 0.13;
-        player.skidDir = -dir;
         sfx.step();
         spawnParticles(player.x + player.w / 2, player.y + player.h, '#baa483', 6, 95, 260);
       }
@@ -221,16 +218,6 @@ function update(dt) {
       const accel = player.grounded ? (reversing ? 2450 : dir ? 1550 : 2050) : (dir ? 930 : 300);
       player.vx = Physics.approach(player.vx, player.moveSpeed * input.x, accel * dt);
     }
-  }
-
-  // Наклон корпуса от ускорения и заноса
-  if (player.offBalanceTimer > 0) {
-    player.torsoLean += (0.58 - player.torsoLean) * dt * 18;
-  } else if (player.skidTimer > 0) {
-    player.torsoLean += (-0.42 - player.torsoLean) * dt * 22;
-  } else {
-    const targetLean = (Math.abs(player.vx) / player.moveSpeed) * 0.22;
-    player.torsoLean += (targetLean - player.torsoLean) * Math.min(1, dt * 14);
   }
 
   // 5. Гравитация и Wall-Slide
@@ -244,7 +231,7 @@ function update(dt) {
     if (input.y <= 0 && !player.downSmash && !player.knockdown && player.grabCooldown <= 0 && player.wallDir !== 0 && !player.grounded && player.vy > 95 && Math.sign(input.x) === player.wallDir) {
       player.vy = 95;
       player.isWallFlipping = false;
-      if (Math.random() < 0.4) spawnParticles(player.x + (player.wallDir > 0 ? player.w : 0), player.y + 24, '#7b849b', 1, 40, 120);
+      if (fxRandom() < 0.4) spawnParticles(player.x + (player.wallDir > 0 ? player.w : 0), player.y + 24, '#7b849b', 1, 40, 120);
     }
   }
 
@@ -297,7 +284,7 @@ function update(dt) {
   const dir = Math.sign(input.x);
   if (dir && input.y <= 0 && !player.grounded && player.vy > 0 && player.vx * dir >= 0 &&
       player.grabCooldown <= 0 && player.dashTimer <= 0 && !player.knockdown &&
-      !player.downSmash && player.atkTimer <= 0 && player.offBalanceTimer <= 0) {
+      !player.downSmash && player.atkTimer <= 0 && player.offBalanceTimer <= 0 && player.parryWindow <= 0) {
     const grab = Physics.ledge(player, dir, WORLD.platforms);
     if (grab) {
       player.ledgeGrab = grab;

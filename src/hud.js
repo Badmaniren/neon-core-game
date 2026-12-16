@@ -80,6 +80,9 @@ const hud = (() => {
     if (changed('combo', combo)) {
       for (let i = 1; i <= 3; i++) byId('cd-' + i).classList.toggle('active', combo >= i);
     }
+    const counter = WORLD.enemies.some(parryCue);
+    if (changed('counter', counter)) byId('btn-parry').classList.toggle('cue', counter);
+    if (changed('hang', !!player.ledgeGrab)) byId('btn-jmp').classList.toggle('cue', !!player.ledgeGrab);
     scale('cd-atk', player.atkCd / player.atkCdMax, 'Y');
     scale('cd-dash', player.dashCd / player.dashCdMax, 'Y');
     scale('cd-parry', player.parryCd / player.parryCdMax, 'Y');

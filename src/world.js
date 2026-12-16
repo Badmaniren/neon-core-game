@@ -1,4 +1,11 @@
 // Relics, shared world state and room generation.
+// Cosmetic particles must never change the next drop, crit or room choice.
+let fxSeed = 701;
+function fxRandom() {
+  fxSeed = fxSeed * 16807 % 2147483647;
+  return fxSeed / 2147483647;
+}
+
 window.RELIC_POOL = [
   {
     id: 'daggers', name: 'Клинки Ворона',
@@ -75,15 +82,15 @@ window.WORLD = {
 window.spawnParticles = function(x, y, color, count = 12, speed = 220, gravity = 540) {
   const available = Math.min(count, 340 - WORLD.particles.length);
   for (let i = 0; i < available; i++) {
-    const ang = Math.random() * Math.PI * 2;
-    const spd = (0.3 + Math.random() * 0.85) * speed;
+    const ang = fxRandom() * Math.PI * 2;
+    const spd = (0.3 + fxRandom() * 0.85) * speed;
     WORLD.particles.push({
       x, y,
       vx: Math.cos(ang) * spd,
       vy: Math.sin(ang) * spd - 65,
-      size: 3 + Math.floor(Math.random() * 4),
+      size: 3 + Math.floor(fxRandom() * 4),
       color, gravity,
-      life: 0.35 + Math.random() * 0.4,
+      life: 0.35 + fxRandom() * 0.4,
       maxLife: 0.75
     });
   }
@@ -105,8 +112,8 @@ window.spawnLightningBolt = function(x1, y1, x2, y2) {
   for (let i = 1; i < segments; i++) {
     const t = i / segments;
     points.push({
-      x: x1 + (x2 - x1) * t + (Math.random() - 0.5) * 30,
-      y: y1 + (y2 - y1) * t + (Math.random() - 0.5) * 30
+      x: x1 + (x2 - x1) * t + (fxRandom() - 0.5) * 30,
+      y: y1 + (y2 - y1) * t + (fxRandom() - 0.5) * 30
     });
   }
   points.push({ x: x2, y: y2 });
@@ -161,7 +168,7 @@ window.generateRoom = function(num, player, random = Math.random) {
   W.platforms.push({ x: W.roomWidth, y: -420, w: 128, h: 1050, type: 'wall' });
 
   for (let x = 140; x < W.roomWidth - 120; x += 230) {
-    W.torches.push({ x: x + 29, y: fy - 145, flicker: Math.random() * 10 });
+    W.torches.push({ x: x + 29, y: fy - 145, flicker: fxRandom() * 10 });
     createHangingChain(x + 105, 10, 8 + (x % 4));
   }
 
@@ -256,11 +263,10 @@ function createEnemyObj(type, x, groundY, level, customHp = null) {
     atkCooldown: 0.4,
     atkDuration: 0.35,
     flashTimer: 0,
-    stepPhase: Math.random() * 6,
+    stepPhase: fxRandom() * 6,
     // АНАТОМИЧЕСКИЕ СОСТОЯНИЯ И РАНЫ ВРАГА:
     wounds: [],        // Массив ран на теле [{ rx, ry, type: 'cut'|'gut'|'crush' }]
     gutsSpilled: false,// Вспорот живот — свисают физические петли кишок!
-    gutNodes: [],      // Точки верёвки кишок
     legBroken: false,  // Перебита нога молотом -> ползёт по полу!
     disarmed: false,   // Оружие выбито из рук -> пытается добежать/доползти до меча!
     bleedTimer: 0

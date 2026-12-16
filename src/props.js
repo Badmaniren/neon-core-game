@@ -109,7 +109,7 @@ function updateProps(dt, pxCenter, pyCenter) {
     }
     sw.x = nextX;
     sw.life -= dt;
-    if (Math.random() < dt * 48) spawnParticles(sw.x, WORLD.FLOOR_Y - 4, '#ffae38', 1, 60, 200);
+    if (fxRandom() < dt * 48) spawnParticles(sw.x, WORLD.FLOOR_Y - 4, '#ffae38', 1, 60, 200);
     if (Math.abs(sw.x - pxCenter) < 22 && player.y + player.h >= WORLD.FLOOR_Y - 14) {
       hurtPlayer(20, Math.sign(sw.vx) * 320, true);
       if (pendingRoom !== null) return;

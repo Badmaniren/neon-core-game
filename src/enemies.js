@@ -17,13 +17,7 @@ function tickWounds(e, dt) {
     finishEnemy(e, 0, 'daggers');
     return;
   }
-  if (Math.random() < dt * 6) spawnParticles(e.x + e.w / 2, e.y + e.h * 0.6, '#b72744', 1, 40, 300);
-  let gx = e.x + e.w / 2;
-  e.gutNodes.forEach((gn, idx) => {
-    gn.x += (gx - gn.x) * Math.min(1, dt * (18 - idx * 2));
-    gn.y = Math.min(WORLD.FLOOR_Y - 3, e.y + e.h * 0.52 + (idx + 1) * 6);
-    gx = gn.x;
-  });
+  if (fxRandom() < dt * 6) spawnParticles(e.x + e.w / 2, e.y + e.h * 0.6, '#b72744', 1, 40, 300);
 }
 
 function enemyStrike(e, style, dx, dy, visible) {

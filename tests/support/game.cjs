@@ -30,6 +30,14 @@ function element() {
       contains: c => classes.has(c)
     },
     children: [],
+    set innerHTML(value) {
+      this.markup = value;
+      if (value === '') {
+        for (const c of this.children) c.parentNode = null;
+        this.children.length = 0;
+      }
+    },
+    get innerHTML() { return this.markup || ''; },
     appendChild(child) { child.parentNode = this; this.children.push(child); },
     click() { this.onclick?.(); },
     getContext: () => ({}),

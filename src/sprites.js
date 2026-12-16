@@ -70,7 +70,7 @@ const Actors = (() => {
     if (p.invuln > .57) return ['wounded',0];
     if (p.downSmash) return ['plunge',wrap(time*4)];
     if (p.atkTimer > 0 && p.comboStep) return ['swing' + p.comboStep,1-p.atkTimer/p.atkDuration];
-    if (p.parryWindow > 0) return ['parry', 1-p.parryWindow/.28];
+    if (p.parryWindow > 0) return ['parry', 1-p.parryWindow/PARRY_DURATION];
     if (p.offBalanceTimer > 0 || p.atkTimer > 0) return ['stun',wrap(time*2)];
     if (p.isWallFlipping) return ['flip',0];
     if (!p.grounded) {
@@ -175,11 +175,23 @@ const Actors = (() => {
     ctx.restore();
     if (tell) {
       const y=round(e.y-(boss?41:23));
-      ctx.fillStyle = '#2c101a';
+      const counter = parryCue(e);
+      ctx.fillStyle = counter ? '#165376' : '#2c101a';
       ctx.beginPath();
       ctx.moveTo(x-8,y);ctx.lineTo(x,y-11);ctx.lineTo(x+8,y);ctx.lineTo(x,y+11);ctx.fill();
-      ctx.strokeStyle = phase>.72 ? '#fff3ac':'#ff8145';ctx.lineWidth=1.5;ctx.stroke();
-      ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(x-1,y-5,3,6);ctx.fillRect(x-1,y+3,3,2);
+      ctx.strokeStyle = counter ? '#bcffff' : phase>.72 ? '#fff3ac':'#ff8145';
+      ctx.lineWidth=counter ? 2 : 1.5;
+      ctx.stroke();
+      ctx.fillStyle=ctx.strokeStyle;
+      if (counter) {
+        ctx.fillRect(x-1,y-6,2,12);
+        ctx.fillRect(x-4,y-1,8,2);
+        ctx.fillRect(x-15,y-1,5,2);
+        ctx.fillRect(x+10,y-1,5,2);
+      } else {
+        ctx.fillRect(x-1,y-5,3,6);
+        ctx.fillRect(x-1,y+3,3,2);
+      }
     } else if (action === 'stun') {
       for(let j=0;j<3;j++){
         const a=simulationTime*5+j*tau/3;

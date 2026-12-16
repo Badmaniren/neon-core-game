@@ -335,7 +335,7 @@ kbd {
   background: #0a051aae;
 }
 @media (pointer: coarse) and (orientation: landscape) {
-  #stick-zone.crowded, .crowded .action:not(#btn-use, .pressed) { opacity: .54; }
+  #stick-zone.crowded, .crowded .action:not(#btn-use, .pressed, .cue) { opacity: .54; }
   #stick-zone, .action { transition: opacity .13s; }
 }
 
@@ -591,4 +591,11 @@ h1 { font: 500 2rem/1.32 Georgia, 'Times New Roman', serif; }
 .toggles button[aria-pressed=true]::before { background: #fac069; }
 @media (max-width: 500px) {
   .pause-bottom { flex-direction: column; gap: .2rem; }
+}
+.action.cue:not(.pressed) {
+  background: radial-gradient(#267697d9, #1c3b56e0);
+  color: #efffff;
+  border-color: #adfaff;
+  box-shadow: 0 0 .8rem #56cdea, inset 0 0 .7rem #83e8ff;
+  opacity: 1;
 }

@@ -113,3 +113,42 @@ test('a plunge lands on a platform and cannot also become a regular swing', () =
   for (let i = 0; i < 16; i++) update(.016);
   assert.equal(target.hp, target.maxHp - Math.round(p.dmg * 1.65));
 });
+
+test('only a reachable strike that can still be parried lights the shield', () => {
+  const g = game();
+  const { player: p, WORLD: w, input } = g;
+  const boss = g.createEnemyObj('boss', p.x + 60, w.FLOOR_Y, 3);
+  w.enemies.push(boss);
+  Object.assign(boss, { state: 'windup', timer: .38 });
+  const lit = () => {
+    g.updateHUD();
+    return g.document.getElementById('btn-parry').classList.contains('cue');
+  };
+  assert.ok(!lit());
+  boss.timer = .24;
+  assert.ok(lit());
+  p.parryCd = .08;
+  assert.ok(!lit());
+  p.parryCd = 0;
+  boss.facing = 1;
+  assert.ok(!lit());
+  boss.facing = -1;
+  w.platforms.push({x:p.x+42, y:270, w:12, h:165, type:'wall'});
+  assert.ok(!lit());
+  w.platforms.pop();
+  input.parryPressed = true;
+  for (let i = 0; i < 30; i++) g.update(g.Physics.STEP);
+  assert.equal(boss.state, 'stunned');
+  assert.equal(p.hp, p.maxHp);
+  assert.ok(!lit());
+});
+
+test('a parry cannot turn into an automatic ledge catch', () => {
+  const { player: p, input, update, WORLD: w } = game(.5);
+  const wall = w.platforms[3];
+  Object.assign(p, {x:wall.x-p.w, y:wall.y-14, vy:30, grounded:false});
+  Object.assign(input, {x:1, parryPressed:true});
+  update(.016);
+  assert.ok(p.parryWindow > 0);
+  assert.equal(p.ledgeGrab, null);
+});
