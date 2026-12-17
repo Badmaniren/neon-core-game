@@ -109,22 +109,29 @@ const cardsContainer = document.getElementById('cards-container');
 let pausedForModal = false;
 let paused = false;
 
-function pauseGame(value = !paused) {
+function alignClock() {
+  // Background tabs can suspend animation frames for the entire dialog.
+  accumulator = 0;
+  prev = Math.max(prev, performance.now());
+}
+
+function pauseGame(value) {
   Controls.clear();
   if (RelicBook.shown) {
     if (value!==true) RelicBook.close();
     return;
   }
+  if (value === undefined) value = !paused;
   if (pausedForModal || value === paused) return;
   paused = value;
   hud.dialog(paused);
   document.getElementById('pause-modal').hidden = !paused;
   if (paused) document.getElementById('btn-resume').focus();
-  accumulator = 0;
-  prev = performance.now();
+  alignClock();
 }
 
 function openRelicModal() {
+  if (paused || pausedForModal || pendingRoom !== null || !WORLD.shrine || WORLD.shrine.used) return;
   Controls.clear();
   pausedForModal = true;
   hud.dialog(true);
@@ -132,7 +139,8 @@ function openRelicModal() {
   Relics.offer(player).forEach((rel, index) => {
     const card = hud.relicCard(rel, index);
     card.onclick = () => {
-      if (RelicBook.shown || !pausedForModal || WORLD.shrine.used || card.parentNode !== cardsContainer) return;
+      if (document.hidden || RelicBook.shown || !pausedForModal || WORLD.shrine.used ||
+          card.parentNode !== cardsContainer) return;
       const change = rel.apply(player);
       if (!change) return;
       sfx.chime(change.gained.length ? [440,587,880,1175,1760] : [440,587,880]);
@@ -140,6 +148,7 @@ function openRelicModal() {
       hud.unlock(rel,change);
       WORLD.shrine.used = true;
       pausedForModal = false;
+      alignClock();
       interaction = null;
       hud.dialog(false);
       relicModal.style.display = 'none';
@@ -430,11 +439,8 @@ function enterRoom(number) {
 }
 
 Controls.install({
-  active: () => Assets.ready && !paused && !pausedForModal && pendingRoom === null,
-  pause: value => {
-    if (RelicBook.shown && value === undefined) RelicBook.close();
-    else pauseGame(value);
-  },
+  active: () => Assets.ready && !document.hidden && !paused && !pausedForModal && pendingRoom === null,
+  pause: pauseGame,
   select: index => { if (pausedForModal && !RelicBook.shown) cardsContainer.children[index]?.click(); }
 });
 enterRoom(1);

@@ -316,6 +316,9 @@ function applyAnatomyDamage(e, dmg, knockVx, isCrit, weaponKind) {
 function finishEnemy(e, knockVx, weaponKind, source) {
   if (e.deathHandled) return;
   e.deathHandled = true;
+  // A boss is the sole source of hostile ground waves in its arena.
+  // Retire them on the lethal tick, before props can resolve another hit.
+  if (e.type === 'boss') WORLD.shockwaves.length = 0;
   if (e.weapon) {
     const index = WORLD.droppedWeapons.indexOf(e.weapon);
     if (index >= 0) WORLD.droppedWeapons.splice(index, 1);
@@ -388,7 +391,7 @@ function triggerChainLightning(sourceEnemy, boltDmg) {
 }
 
 function hurtPlayer(dmg, knockVx, knockdown = false) {
-  if (player.invuln > 0 || player.hp <= 0) return;
+  if (pendingRoom !== null || paused || pausedForModal || player.invuln > 0 || player.hp <= 0) return;
   dmg=RelicCombat.absorb(dmg);
   if (!dmg) return;
   player.hp = Math.max(0, player.hp - dmg);
