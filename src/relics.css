@@ -204,6 +204,7 @@
 .book-grid .possible { background: #47272a91; border-color: #f6bd71; }
 .book-grid p { color:#e3d8d9; line-height:1.4; font-size:.81rem; }
 .book-grid small { display:block; margin:.08rem 0 .33rem; color:#ddb891; font-size:.76rem; }
+.book-grid .lost { margin:.4rem 0 0; color:#ffacac; }
 .book-grid strong { font: bold 1rem Georgia,serif; color:var(--ivory); }
 .book-pair { display:flex; flex:none; }
 .book-icon { font-size: 2.85rem; line-height: 0; flex: none; }

@@ -25,7 +25,7 @@ const RelicEffects = (() => {
       const size=p.dashTimer>0?62:91;
       tile(5,time*10,x,feet-size*.41,size,.36+.16*sin(time*3));
     }
-    if (p.downSmash && p.ranks.star && feet-p.plungeStart>=60) {
+    if (p.downSmash && p.ranks.star && feet-p.plungeStart>=Relics.rules.star.height) {
       tile(6,time*22,x,feet-46,80,.84);
     }
     for (const e of WORLD.enemies) {
@@ -38,7 +38,7 @@ const RelicEffects = (() => {
       if (e.chilled>0) tile(2,time*14,x,y-28,66,min(1,e.chilled*4));
     }
     for (const pulse of WORLD.echoes) {
-      const t=1-pulse.timer/.38;
+      const t=1-pulse.timer/Relics.rules.bell.delay;
       tile(4,time*19,pulse.x,pulse.y,50+42*t,.73);
       ring(pulse.x,pulse.y,pulse.radius*(1-t), '#ffd47e',.35+t*.32);
     }
@@ -67,7 +67,7 @@ const RelicEffects = (() => {
         break;
       case 'star':
         tile(6,tick,x,y-43,102,a);
-        ring(x,y-2,202*ease,'#f8caff',out,.075);
+        ring(x,y-2,Relics.rules.star.boostedReach*ease,'#f8caff',out,.075);
         for (const dir of [-1,1]) tile(6,tick,x+dir*ease*68,y-21,52,a);
         break;
       case 'ward':
@@ -76,7 +76,7 @@ const RelicEffects = (() => {
         break;
       case 'steam':
         tile(7,t*12,x,y+8,104,a);
-        ring(x,y,108*ease,'#c3ffff',out,.62);
+        ring(x,y,Relics.rules.steam.reach*ease,'#c3ffff',out,.62);
         break;
       case 'wisp':
         ring(x,y,42*ease,'#9affe8',out);

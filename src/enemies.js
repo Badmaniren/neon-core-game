@@ -103,7 +103,7 @@ function followTarget(e, style, tx, feet, stop, dt) {
   }
   const dx = goal - cx;
   if (Math.abs(dx) > 1) e.facing = Math.sign(dx);
-  const speed = (e.legBroken ? 46 : style.speed) * (e.chilled>0 ? .5 : 1);
+  const speed = (e.legBroken ? 46 : style.speed) * (e.chilled>0 ? Relics.rules.frost.speed : 1);
   const desired = Math.abs(dx) > (e.landingX!=null || Math.abs(rise)>60 ? 5 : stop) ? e.facing * speed : 0;
   e.vx = Physics.approach(e.vx, desired, speed * 9 * dt);
   return !flying && e.landingX==null && rise < -65 && Math.abs(dx) < 150;
@@ -189,7 +189,7 @@ function updateEnemy(e, dt, px, py) {
       if (e.type==='wraith') e.attackY=player.y-4;
       sfx.warning(e.type === 'boss');
       // Snapshot the windup once. Thawing cannot shorten a visible cue.
-      e.timer = e.atkDuration = style.windup + (e.chilled>0 ? .18 : 0);
+      e.timer = e.atkDuration = style.windup + (e.chilled>0 ? Relics.rules.frost.windup : 0);
     }
   } else {
     e.vx *= Math.exp(-9 * dt);

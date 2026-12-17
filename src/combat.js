@@ -320,7 +320,7 @@ function executeWeaponImpact(swing=newSwing(), last=true) {
       }
     } else if (isDaggers) {
       applyAnatomyDamage(e, dmg, player.facing * 140, isCrit, 'daggers');
-      e.bleedTimer = 3.5;
+      e.bleedTimer = Relics.rules.daggers.bleed;
       if (e.hp > 0 && !e.gutsSpilled && e.type !== 'wraith' && (isCrit || e.hp < e.maxHp * 0.55)) {
         spillEnemyGuts(e);
       }
@@ -455,7 +455,7 @@ function triggerChainLightning(sourceEnemy, boltDmg) {
   WORLD.enemies.forEach(other => {
     if (other !== sourceEnemy && other.hp > 0) {
       const ox = other.x + other.w / 2, oy = other.y + other.h / 2;
-      if (Math.hypot(ox - sx, oy - sy) < 260 && hasLineOfSight(sx, sy, ox, oy)) {
+      if (Math.hypot(ox - sx, oy - sy) < Relics.rules.shock.reach && hasLineOfSight(sx, sy, ox, oy)) {
         spawnLightningBolt(sx, sy, ox, oy);
         applyAnatomyDamage(other, boltDmg, Math.sign(ox - sx) * 180, false, 'greatsword');
         if (player.links.winter) RelicCombat.chill(other);

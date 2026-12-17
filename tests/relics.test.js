@@ -368,3 +368,162 @@ test('transient relic powers never cross a door and death clears the whole build
   assert.equal(p.relics.length,0);
   assert.equal(Object.keys(p.links).length+Object.keys(p.ranks).length,0);
 });
+
+function offerWith(g,id) {
+  const {Relics:r,player:p}=g;
+  // Try deterministic rolls against the unmodified offer algorithm.
+  for (let i=0;i<100;i++) {
+    g.random=(i+.5)/100;
+    if (r.offer(p).some(card=>card.id===id)) break;
+  }
+  g.openRelicModal();
+  const cards=g.document.getElementById('cards-container').children;
+  const index=cards.findIndex(card=>card.dataset.relic===id);
+  assert.ok(index>=0,'missing card '+id);
+  const card=cards[index];
+  const choose=()=>{
+    g.fire('keydown',{code:'Digit'+(index+1),key:String(index+1)});
+    assert.equal(g.WORLD.shrine.used,true);
+    const count=p.ranks[id];
+    card.click();
+    assert.equal(p.ranks[id],count);
+  };
+  return {card,cards,choose};
+}
+
+test('all twelve altar choices and thirteen links apply through the actual cards, in both orders', () => {
+  const {g,r,p}=setup();
+  const ids=['daggers','hammer','cleaver','shock','vamp','poise','spur','frost','bell','star','aegis','lantern'];
+  assert.deepEqual(Array.from(r.pool,r=>r.id),ids);
+  for (const id of ids) {
+    g.enterRoom(1);
+    offerWith(g,id).choose();
+    assert.equal(p.ranks[id],1);
+    assert.ok(r.active(p,id));
+  }
+  for (const link of r.links) for (const [a,b] of [[link.a,link.b],[link.b,link.a]]) {
+    g.enterRoom(1);
+    offerWith(g,a).choose();
+    g.enterRoom(2);
+    const {card,choose}=offerWith(g,b);
+    assert.ok(card.classList.contains('linked') && card.innerHTML.includes(link.name));
+    choose();
+    assert.deepEqual(Object.keys(p.links),[link.id]);
+    assert.equal(g.document.getElementById('unlock-title').textContent,link.name);
+  }
+});
+
+test('the card and guide show the actual critical chance and healing even at the last rank', () => {
+  const {g,p,take}=setup('daggers','daggers','daggers','daggers','daggers','vamp','vamp');
+  const el=id=>g.document.getElementById(id);
+  const preview=(id,text,rank)=>{
+    const {card,choose}=offerWith(g,id);
+    assert.ok(card.innerHTML.includes(text),card.innerHTML);
+    assert.ok(card.innerHTML.includes(rank));
+    el('altar-book').click();
+    el('book-items').click();
+    assert.ok(el('book-content').innerHTML.includes(text));
+    assert.ok(el('book-content').innerHTML.includes(rank));
+    el('book-back').click();
+    choose();
+  };
+  preview('daggers','90% → 100%','×5 → ×6');
+  assert.equal(p.critChance,1);
+  assert.equal(take('daggers'),false);
+  g.enterRoom(2);
+  preview('vamp','16 → 24','×2 → ×3');
+  assert.equal(p.vampOnKill,24);
+  assert.equal(take('vamp'),false);
+  take('hammer');
+  g.enterRoom(4);
+  preview('daggers','Шанс крита уже 100%','×6 → ×7');
+  assert.equal(p.critChance,1);
+  g.pauseGame(true);
+  el('pause-book').click();
+  el('book-items').click();
+  const content=el('book-content').innerHTML;
+  assert.ok(content.includes('24 здоровья'));
+  assert.ok(!content.includes('data-offer='));
+});
+
+test('the book groups repeated offers together and warns about exactly the displaced link', () => {
+  const {g,p}=setup('daggers','bell','cleaver','spur','poise','aegis');
+  const el=id=>g.document.getElementById(id);
+  const {cards,choose}=offerWith(g,'daggers');
+  el('altar-book').click();
+  el('book-links').click();
+  const pairs=el('book-content').innerHTML;
+  const chord=pairs.match(/data-link="chord".*?<\/article>/)[0];
+  const bastion=pairs.match(/data-link="bastion".*?<\/article>/)[0];
+  assert.ok(chord.includes('Клинки Ворона'));
+  assert.ok(!bastion.includes('Клинки Ворона'));
+  el('book-items').click();
+  const items=el('book-content').innerHTML;
+  assert.deepEqual(Array.from(items.matchAll(/data-offer="(\w+)"/g),m=>m[1]),cards.map(c=>c.dataset.relic));
+  assert.equal((items.match(/class="item/g)||[]).length,12);
+  assert.equal(el('book-count').textContent,'6 / 12');
+  el('book-back').click();
+  choose();
+  assert.ok(p.links.cinder && !p.links.chord && p.links.bastion);
+});
+
+test('replacing a weapon leaves a pending echo intact but changes the next impact', () => {
+  const {p,w,c,steps,enemy,take}=setup('bell','cleaver','spur');
+  const first=enemy(35), other=enemy(181);
+  c.melee(first,true,3);
+  const before=Math.round(p.dmg*.96);
+  take('daggers');
+  assert.ok(p.links.cinder && !p.links.chord);
+  c.melee(first,true,3);
+  assert.deepEqual(Array.from(w.echoes,e=>e.radius),[175,110]);
+  steps(48,c.tick);
+  assert.equal(other.hp,500-before);
+  assert.equal(first.hp,500-2*before);
+  assert.equal(w.echoes.length,0);
+});
+
+test('all weapon swaps preview only the link that changes and retain passive bonuses', () => {
+  const {p,r,take,g}=setup('spur','star','bell','poise','aegis');
+  const weaponLinks={daggers:'cinder',hammer:'rift',cleaver:'chord'};
+  let previous,damage=28;
+  for (const id of ['daggers','hammer','cleaver','hammer','daggers','cleaver','cleaver']) {
+    const expected=weaponLinks[id];
+    const change=r.preview(p,r.byId.get(id));
+    assert.deepEqual(Array.from(change.gained,l=>l.id),previous===expected?[]:[expected]);
+    assert.deepEqual(Array.from(change.lost,l=>l.id),previous && previous!==expected?[previous]:[]);
+    take(id);
+    damage+=id==='hammer'?14:id==='cleaver'?9:0;
+    assert.equal(p.dmg,damage);
+    assert.deepEqual(Object.keys(p.links).sort(),['bastion','meteor','toll',expected].sort());
+    previous=expected;
+  }
+  g.enterRoom(2);
+  assert.equal(p.critChance,.45);
+  assert.equal(p.maxHp,135);
+  assert.equal(p.dmg,damage);
+  assert.equal(p.rangeBonus,18);
+});
+
+test('parry, meteor, echo, steam, fissures and wisps in a crowd settle without duplicate rewards', () => {
+  const {w,g,p,c,enemy,steps,dt}=setup('shock','vamp','poise','spur','frost','bell','star','aegis','lantern','hammer');
+  const targets=Array.from({length:24},(_,i)=>enemy((i-12)*14,120));
+  p.hp=1;
+  p.plungeStart=w.FLOOR_Y-80;
+  for (const e of targets) c.chill(e);
+  c.parry(targets[0]);
+  c.plunge(w.FLOOR_Y);
+  assert.ok(w.relicFx.some(f=>f.kind==='steam'));
+  assert.ok(w.fissures.length===2 && w.echoes.length===1 && w.wisps.length===3);
+  assert.ok(w.relicFx.length<=32);
+  steps(750,()=>{
+    c.tick(dt);
+    for (const e of targets) if (e.hp>0) c.condition(e,dt);
+    assert.ok(w.wisps.length<=3 && w.relicFx.length<=32);
+  });
+  assert.ok(targets.every(e=>e.deathHandled));
+  for (const e of targets) g.finishEnemy(e,0,'hammer');
+  assert.equal(p.souls,12*targets.length);
+  assert.equal(p.hp,p.maxHp);
+  assert.equal(p.ward,26);
+  assert.equal(w.wisps.length+w.relicFx.length+w.echoes.length+w.fissures.length,0);
+});

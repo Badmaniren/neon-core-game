@@ -146,12 +146,16 @@ async function checkLayouts(page) {
         if (m.scrollHeight > innerHeight + 1 || m.scrollWidth > innerWidth + 1) failures.push(id + ' overflow');
       };
       enterRoom(1);
-      for (const id of ['vamp','lantern','shock','frost','bell','spur','aegis','cleaver']) {
+      for (const id of ['daggers','daggers','daggers','daggers','daggers','vamp','lantern','shock','frost','bell','spur','aegis','cleaver']) {
         Relics.byId.get(id).apply(player);
       }
       updateHUD();
       pauseGame(true);
       fits('pause-modal');
+      const resume=box('btn-resume');
+      if (document.elementFromPoint(resume.x+resume.width/2,resume.y+resume.height/2)?.closest('button')?.id!=='btn-resume') {
+        failures.push('resume blocked');
+      }
       pauseGame(false);
       openRelicModal();
       // Exercise two-line previews and a replacement that breaks an active link.
@@ -169,6 +173,13 @@ async function checkLayouts(page) {
       const list=document.getElementById('book-content');
       if (list.scrollWidth>list.clientWidth+1 || list.clientHeight<155) failures.push('book viewport');
       if (list.querySelectorAll('.possible').length !== 3) failures.push('missing link previews');
+      const lost=list.querySelector('[data-link="chord"] .lost')?.textContent;
+      if (!lost?.includes('Клинки Ворона') || !lost.includes('Молот Титана')) failures.push('wrong link warning');
+      document.getElementById('book-items').click();
+      const offers=Array.from(list.querySelectorAll('[data-offer]'),item=>item.dataset.offer);
+      if (offers.join()!=='daggers,star,hammer' || list.scrollWidth>list.clientWidth+1) failures.push('book offers');
+      const repeat=list.querySelector('[data-offer="daggers"]')?.textContent;
+      if (!repeat?.includes('×5 → ×6') || !repeat.includes('90% → 100%')) failures.push('repeat preview');
       RelicBook.close();
       enterRoom(1);
       return failures;
@@ -212,6 +223,8 @@ async function checkBook(page, touch) {
   await page.evaluate(() => cardsContainer.children[0].click());
   assert.equal(await page.evaluate(() => pausedForModal && RelicBook.shown && !WORLD.shrine.used), true);
   await page.tap('#book-items');
+  assert.deepEqual(await list.locator('[data-offer]').evaluateAll(items=>items.map(el=>el.dataset.offer)),
+    await cards.evaluateAll(items=>items.map(el=>el.dataset.relic)));
   await page.tap('#book-back');
   assert.deepEqual(await cards.allTextContents(),offer);
   await page.locator('.relic-card.linked').first().tap();

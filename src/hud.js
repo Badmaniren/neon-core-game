@@ -25,13 +25,12 @@ const hud = (() => {
     card.className = 'relic-card';
     card.dataset.relic = rel.id;
     const {gained,lost} = Relics.preview(player,rel);
-    const count=player.ranks[rel.id] || 0;
     const label=(rel.weapon ? (player.weaponRelic && player.weaponRelic!==rel.id?'Смена оружия':'Оружие') : 'Реликвия')
-      +(count?' ×'+(count+1):'');
+      +Relics.rankText(player,rel,true);
     const delta = (list,sign) => list.length ? sign+list[0].name+(list.length>1?' и ещё '+(list.length-1):'') : '';
     card.classList.toggle('linked',gained.length>0);
     card.innerHTML = '<kbd>'+(index+1)+'</kbd><span class="medal">'+relicIcon(rel)
-      +'</span><span class="rarity">'+label+'</span><strong>'+rel.name+'</strong><p>'+rel.desc+'</p>'
+      +'</span><span class="rarity">'+label+'</span><strong>'+rel.name+'</strong><p>'+Relics.description(player,rel,true)+'</p>'
       +(gained.length||lost.length ? '<span class="preview">'+delta(gained,'+ ')
         +'<span>'+delta(lost,'− ')+'</span></span>' : '');
     return card;

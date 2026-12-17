@@ -1,33 +1,54 @@
 // Each relic has one stable ID. Weapon training is permanent for the run,
 // but reach, speed, on-hit behaviour and links follow the equipped weapon.
 const Relics = (() => {
+  // The card, guide, combat and effects use the same units (seconds and world pixels).
+  const rules = {
+    daggers:{speed:.62,reach:0,critical:15,bleed:3.5},
+    hammer:{speed:1.18,reach:22,damage:14},
+    cleaver:{speed:1,reach:18,damage:9},
+    shock:{reach:260},
+    vamp:{gain:8,limit:24},
+    poise:{hp:35},
+    spur:{window:1.4,ticks:3,interval:.4},
+    frost:{duration:3,speed:.5,windup:.18},
+    bell:{delay:.38,reach:110,chord:175},
+    star:{height:60,reach:155,boostedReach:206,damage:1.65,boostedDamage:2.65},
+    aegis:{limit:14,bastion:26},
+    lantern:{limit:3,life:5,feast:4},
+    steam:{reach:108}
+  };
+  const seconds = value => Number(value.toFixed(3)).toString().replace('.',',')+' с';
+  const crit = p => Math.round(p.critChance*100);
+  const nextCrit = p => Math.min(100,crit(p)+rules.daggers.critical);
+  const nextVamp = p => Math.min(rules.vamp.limit,p.vampOnKill+rules.vamp.gain);
+  const shieldText = cap => 'Парирование восполняет щит до '+cap+'. Щит действует до конца зала.';
   const pool = [
     { id:'daggers', name:'Клинки Ворона', weapon:'daggers', color:'#a8e6ff',
-      desc:'Быстрые удары и кровотечение. Шанс крита растёт на 15 п. п.',
+      desc:'Быстрые удары и кровотечение. Крит +'+rules.daggers.critical+' п. п. до 100%.',
       available:p => p.weaponRelic!=='daggers' || p.critChance<1 },
     { id:'hammer', name:'Молот Титана', weapon:'hammer', color:'#ff9d2e',
-      desc:'Урон +14. Тяжёлые удары могут обезоружить и сбить врага с ног.' },
+      desc:'Урон +'+rules.hammer.damage+'. Может обезоружить врага и сломать ему ногу.' },
     { id:'cleaver', name:'Клеймор палача', weapon:'greatsword', color:'#f5efe6',
-      desc:'Урон +9. Длинный клинок задевает несколько целей одним взмахом.' },
+      desc:'Урон +'+rules.cleaver.damage+'. Длинный клинок задевает несколько целей одним взмахом.' },
     { id:'shock', name:'Грозовой пепел',
       desc:'Парирование и третий удар бьют соседних врагов цепной молнией.' },
     { id:'vamp', name:'Кровавый клык',
-      desc:'Каждый поверженный враг восстанавливает 8 здоровья.',
-      available:p => p.vampOnKill<24 },
+      desc:'Каждый выбор даёт ещё '+rules.vamp.gain+' здоровья за победу, до '+rules.vamp.limit+'.',
+      available:p => p.vampOnKill<rules.vamp.limit },
     { id:'poise', name:'Корни скалы',
-      desc:'Здоровье +35. Промах в конце серии больше не лишает равновесия.' },
+      desc:'Здоровье +'+rules.poise.hp+'. Промах в конце серии больше не лишает равновесия.' },
     { id:'spur', name:'Шпора искр',
-      desc:'После переката есть 1,4 с, чтобы поджечь врага ударом.' },
+      desc:'После переката есть '+seconds(rules.spur.window)+', чтобы поджечь врага ударом.' },
     { id:'frost', name:'Сердце инея',
-      desc:'Второй удар на 3 с замедляет погоню и удлиняет замах врага.' },
+      desc:'Второй удар на '+seconds(rules.frost.duration)+' замедляет погоню и удлиняет замах врага.' },
     { id:'bell', name:'Колокол сумерек',
       desc:'После третьего удара эхо вновь бьёт по месту попадания.' },
     { id:'star', name:'Осколок звезды',
       desc:'Удар с высоты сильнее и шире. В прыжке зажми вниз и ударь.' },
     { id:'aegis', name:'Обет стража',
-      desc:'Парирование даёт щит на 14 урона до конца зала.' },
+      desc:shieldText(rules.aegis.limit) },
     { id:'lantern', name:'Фонарь душ',
-      desc:'После победы огонёк 5 с ищет следующего врага и бьёт его.' }
+      desc:'После победы огонёк ищет цель до '+seconds(rules.lantern.life)+' и бьёт её один раз.' }
   ];
   const byId = new Map(pool.map(r=>[r.id,r]));
   const links = [
@@ -36,14 +57,14 @@ const Relics = (() => {
     ['meteor','spur','star','Метеор','Удар с высоты поджигает всех задетых врагов.'],
     ['crystal','bell','frost','Хрустальный звон','Эхо разбивает иней, нанося двойной урон.'],
     ['winter','shock','frost','Зимняя гроза','Цепная молния покрывает врагов инеем.'],
-    ['chord','bell','cleaver','Дальний звон','Клеймор увеличивает радиус эха со 110 до 175.'],
+    ['chord','bell','cleaver','Дальний звон','Клеймор увеличивает радиус эха со '+rules.bell.reach+' до '+rules.bell.chord+'.'],
     ['toll','bell','star','Второй раскат','Удар с высоты тоже вызывает эхо.'],
     ['rift','star','hammer','Разлом','От места удара с высоты по земле бегут две волны.'],
     ['overflow','vamp','aegis','Алая клятва','Излишек лечения наполняет щит.'],
-    ['bastion','aegis','poise','Бастион','Парирование даёт щит на 26 урона вместо 14.'],
+    ['bastion','aegis','poise','Бастион','Максимум щита растёт с '+rules.aegis.limit+' до '+rules.aegis.bastion+'.'],
     ['watch','aegis','lantern','Дозор','При парировании загорается ещё один огонёк.'],
     ['arc','lantern','shock','Блуждающий ток','Огонёк бьёт молнией ещё одного врага поблизости.'],
-    ['feast','lantern','vamp','Огонь жизни','Попадание огонька возвращает 4 здоровья.']
+    ['feast','lantern','vamp','Огонь жизни','Попадание огонька возвращает '+rules.lantern.feast+' здоровья.']
   ].map(([id,a,b,name,desc])=>({id,a,b,name,desc}));
 
   function active(p, id, choice) {
@@ -59,6 +80,24 @@ const Relics = (() => {
     }
     return { gained, lost };
   }
+  function rankText(p,r,offered) {
+    const count=p.ranks[r.id]||0;
+    if (offered && count) return ' ×'+count+' → ×'+(count+1);
+    return count>1?' ×'+count:'';
+  }
+  function description(p,r,offered) {
+    if (r.id==='daggers') {
+      if (!offered) return r.desc+' Сейчас '+crit(p)+'%.';
+      const chance=crit(p)===100 ? 'уже 100%' : crit(p)+'% → '+nextCrit(p)+'%';
+      return 'Быстрые удары и кровотечение. Шанс крита '+chance+'.';
+    }
+    if (r.id==='vamp') {
+      if (offered) return 'Лечение за каждого поверженного врага '+p.vampOnKill+' → '+nextVamp(p)+'.';
+      if (p.vampOnKill) return 'Каждый поверженный враг возвращает '+p.vampOnKill+' здоровья. Предел — '+rules.vamp.limit+'.';
+    }
+    if (r.id==='aegis' && p.ranks.poise) return shieldText(rules.aegis.bastion);
+    return r.desc;
+  }
 
   function apply(p, r) {
     if (!r.available(p)) return false;
@@ -68,13 +107,14 @@ const Relics = (() => {
     p.ranks[r.id] = (p.ranks[r.id] || 0)+1;
     p.relics.push(r.name);
     if (r.weapon) {
+      const weapon=rules[r.id];
       p.weaponRelic = r.id;
       p.weaponType = r.weapon;
-      p.atkSpeedMult = r.id==='daggers' ? .62 : r.id==='hammer' ? 1.18 : 1;
-      p.rangeBonus = r.id==='hammer' ? 22 : r.id==='cleaver' ? 18 : 0;
+      p.atkSpeedMult = weapon.speed;
+      p.rangeBonus = weapon.reach;
       p.swordColor = r.color;
-      if (r.id==='daggers') p.critChance = Math.min(1, Math.round((p.critChance+.15)*100)/100);
-      else p.dmg += r.id==='hammer' ? 14 : 9;
+      if (r.id==='daggers') p.critChance = nextCrit(p)/100;
+      else p.dmg += weapon.damage;
       // Never finish a queued sword strike with a different weapon's stats.
       if (p.comboStep && !p.downSmash) {
         p.atkTimer = p.comboWindow = p.comboStep = 0;
@@ -82,11 +122,11 @@ const Relics = (() => {
         p.atkHitChecked = true;
       }
     } else if (r.id==='shock') p.chainLightning=true;
-    else if (r.id==='vamp') p.vampOnKill+=8;
+    else if (r.id==='vamp') p.vampOnKill=nextVamp(p);
     else if (r.id==='poise') {
       p.noOverswing = true;
-      p.maxHp+=35;
-      p.hp+=35;
+      p.maxHp+=rules.poise.hp;
+      p.hp+=rules.poise.hp;
     }
     return {gained,lost};
   }
@@ -118,7 +158,7 @@ const Relics = (() => {
     while (cards.length<3 && options.length) draw(options);
     return cards;
   }
-  return { pool, byId, links, active, preview, offer };
+  return { pool, byId, links, rules, seconds, active, preview, offer, rankText, description };
 })();
 const RELIC_POOL = Relics.pool;
 window.RELIC_POOL = RELIC_POOL;

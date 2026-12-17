@@ -1,11 +1,12 @@
 // A relic may add damage to an impact, but never recursively fire melee
 // procs or cancel an attack in progress. All lethal paths use finishEnemy.
 const RelicCombat = (() => {
+  const {aegis,spur,frost,bell,star,lantern,steam:burst}=Relics.rules;
   const cx = e => e.x + e.w/2, cy = e => e.y + e.h/2;
   const alive = e => e.hp > 0 && !e.deathHandled;
   const distance = (x,y,e) => Math.hypot(cx(e)-x,cy(e)-y);
   const visible = (x,y,e) => hasLineOfSight(x,y,cx(e),cy(e));
-  const wardLimit = p => p.links.bastion ? 26 : 14;
+  const wardLimit = p => p.links.bastion ? aegis.bastion : aegis.limit;
   function fx(kind,x,y,life=.42,data={}) {
     if (WORLD.relicFx.length >= 32) WORLD.relicFx.shift();
     WORLD.relicFx.push({kind,x,y,life,maxLife:life,...data});
@@ -54,7 +55,7 @@ const RelicCombat = (() => {
   }
   function rolled() {
     if (!player.ranks.spur) return;
-    player.igniteWindow=1.4;
+    player.igniteWindow=spur.window;
     fx('prime',cx(player),player.y+player.h-5,.32);
     sfx.ignite();
   }
@@ -67,7 +68,7 @@ const RelicCombat = (() => {
     fx('steam',x,y,.48);
     sfx.steam();
     for (const target of WORLD.enemies) {
-      if (alive(target) && distance(x,y,target)<=108 && visible(x,y,target)) {
+      if (alive(target) && distance(x,y,target)<=burst.reach && visible(x,y,target)) {
         hit(target,Math.round(player.dmg*1.45),'#d8ffff',source);
       }
     }
@@ -78,13 +79,13 @@ const RelicCombat = (() => {
       fx('chill',cx(e),cy(e),.36);
       sfx.chill();
     }
-    e.chilled=3;
+    e.chilled=frost.duration;
     steam(e,source);
   }
   function ignite(e) {
     if (!alive(e)) return;
     const damage=Math.round(player.dmg*.32)*(player.links.cinder ? 2 : 1);
-    e.burning={remaining:3,next:.4,damage};
+    e.burning={remaining:spur.ticks,next:spur.interval,damage};
     fx('fire',cx(e),cy(e),.37);
     sfx.ignite();
     steam(e);
@@ -95,7 +96,7 @@ const RelicCombat = (() => {
     if (!fire) return;
     fire.next-=dt;
     while (fire.next<=1e-8 && fire.remaining && alive(e)) {
-      fire.next+=.4;
+      fire.next+=spur.interval;
       fire.remaining--;
       hit(e,fire.damage,'#ffae5e','fire');
     }
@@ -111,8 +112,8 @@ const RelicCombat = (() => {
     }
   }
   function echo(x,y) {
-    const radius=player.links.chord ? 175 : 110;
-    WORLD.echoes.push({x,y,radius,damage:Math.round(player.dmg*.96),crystal:!!player.links.crystal,timer:.38});
+    const radius=player.links.chord ? bell.chord : bell.reach;
+    WORLD.echoes.push({x,y,radius,damage:Math.round(player.dmg*.96),crystal:!!player.links.crystal,timer:bell.delay});
     sfx.bell(false);
   }
   function ring(pulse) {
@@ -132,9 +133,9 @@ const RelicCombat = (() => {
 
   function plunge(y) {
     const x=cx(player);
-    const empowered=player.ranks.star && y-player.plungeStart>=60;
-    const range=empowered ? 206 : 155;
-    const damage=Math.round(player.dmg*(empowered ? 2.65 : 1.65));
+    const empowered=player.ranks.star && y-player.plungeStart>=star.height;
+    const range=empowered ? star.boostedReach : star.reach;
+    const damage=Math.round(player.dmg*(empowered ? star.boostedDamage : star.damage));
     player.plungeStart=0;
     if (empowered) {
       fx('star',x,y,.52);
@@ -170,8 +171,8 @@ const RelicCombat = (() => {
   }
 
   function summon(x,y) {
-    if (WORLD.wisps.length>=3) WORLD.wisps.shift();
-    WORLD.wisps.push({x,y,life:5,wait:.32,damage:Math.round(player.dmg*.76),
+    if (WORLD.wisps.length>=lantern.limit) WORLD.wisps.shift();
+    WORLD.wisps.push({x,y,life:lantern.life,wait:.32,damage:Math.round(player.dmg*.76),
       feast:!!player.links.feast,arc:!!player.links.arc});
   }
   function killed(e,source) {
@@ -200,7 +201,7 @@ const RelicCombat = (() => {
       hit(e,w.damage,'#98ffe4','wisp');
       fx('wisp',w.x,w.y,.35);
       sfx.wisp();
-      if (w.feast) heal(4);
+      if (w.feast) heal(lantern.feast);
       const other=w.arc && nearest(w.x,w.y,225,e);
       if (other) {
         spawnLightningBolt(w.x,w.y,cx(other),cy(other));
