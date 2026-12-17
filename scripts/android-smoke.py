@@ -61,6 +61,26 @@ def capture():
     return (w, h, sunset, health, position, title), raw[offset:]
 
 
+def complete_frame(size, pixels):
+    # On return from HOME one AVD frame contained just the left square
+    # of a landscape surface. The scarf and HP are both inside it.
+    # Sample the whole frame, including the opposite action buttons.
+    w, h = size
+    for row in range(4):
+        for col in range(8):
+            visible = 0
+            for j in range(4):
+                y = (row * 8 + 2*j + 1) * h // 32
+                for i in range(4):
+                    x = (col * 8 + 2*i + 1) * w // 64
+                    offset = (y*w+x)*4
+                    if max(pixels[offset:offset+3]) > 8:
+                        visible += 1
+            if visible < 12:
+                return False
+    return True
+
+
 def verify(name, check):
     end = monotonic() + 75
     while True:
@@ -74,8 +94,11 @@ def verify(name, check):
             continue
         print(f"{name}: dimensions, sunset, health, scarf X, title {frame}", flush=True)
         if check(*frame):
-            save(name, frame[:2], pixels)
-            return frame
+            if complete_frame(frame[:2], pixels):
+                save(name, frame[:2], pixels)
+                return frame
+            print(f"{name}: incomplete surface, waiting for a full frame", flush=True)
+            save(name + "-partial", frame[:2], pixels)
         if monotonic() >= end:
             save("unexpected", frame[:2], pixels)
             raise RuntimeError("Android display did not reach " + name)
@@ -112,29 +135,34 @@ if __name__ == "__main__":
         return (width == w and height == h and sky < initial*.23 and red < hp*.25
                 and not scarf and title > 30)
 
+    def resumed(width, height, *stats):
+        return (width, height) == (w, h) and running(width, height, *stats)
+
     adb("shell", "input", "tap", int(w - h*.096), int(h*.084))
     verify("pause", paused)
     # Android can consume Escape before WebView receives a key event.
     # Test the same Resume button a player actually uses on a phone.
     adb("shell", "input", "tap", int(w*.67), int(h*.82))
-    verify("resumed", running)
+    verify("resumed", resumed)
     # Return to the same activity and expect a real pause before continuing.
     pid = adb("shell", "pidof", PACKAGE).strip()
-    adb("shell", "input", "keyevent", "KEYCODE_HOME")
-    sleep(2)
-    launch()
-    verify("foreground", paused)
-    assert pid and adb("shell", "pidof", PACKAGE).strip() == pid
-    adb("shell", "input", "tap", int(w*.67), int(h*.82))
-    *_, start_x, _ = verify("continued", running)
+    for suffix in ("", "-2", "-3"):
+        adb("shell", "input", "keyevent", "KEYCODE_HOME")
+        sleep(2)
+        launch()
+        verify("foreground" + suffix, paused)
+        assert pid and adb("shell", "pidof", PACKAGE).strip() == pid
+        adb("shell", "input", "tap", int(w*.67), int(h*.82))
+        *_, start_x, _ = verify("continued" + suffix, resumed)
     # Software rendering can deliver both ends of a timed swipe before
     # the next WebView frame. Hold a real pointer through the observation.
     x, y = int(h*.30), int(h*.79)
     adb("shell", "input", "touchscreen", "motionevent", "DOWN", x, y)
     try:
         adb("shell", "input", "touchscreen", "motionevent", "MOVE", int(h*.345), y)
-        verify("walk", lambda w, h, sky, red, scarf, title: red > 0 and scarf > start_x + h*.12)
+        verify("walk", lambda width, height, sky, red, scarf, title:
+               (width, height) == (w, h) and red > 0 and scarf > start_x + h*.12)
     finally:
         adb("shell", "input", "touchscreen", "motionevent", "UP", int(h*.345), y)
     assert adb("shell", "pidof", PACKAGE).strip()
-    print("Android OK: landscape, live scene, touch pause, HOME, foreground pause, resume, stick movement")
+    print("Android OK: full landscape, touch pause, 3 HOME/foreground pauses, resume, stick movement")
