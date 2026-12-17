@@ -197,13 +197,13 @@ const Scene = (() => {
           ctx.save();
           ctx.translate(p.x<0?0:WORLD.roomWidth,fy);
           if(p.x>0)ctx.scale(-1,1);
-          if(cam.y<fy-490) {
+          const [,,width,height]=STONE.edge;
+          if(cam.y<fy-height) {
             ctx.fillStyle='#19172a';
-            ctx.fillRect(-128,-860,128,362);
-            ctx.fillStyle='#64536a';
-            ctx.fillRect(-2,-860,2,362);
+            ctx.fillRect(-width,-860,width,860-height);
+            ctx.fillStyle='#64536a';ctx.fillRect(-2,-860,2,860-height);
           }
-          tile('edge',-128,-498);
+          tile('edge',-width,-height);
           ctx.restore();
         }
       } else if (onScreen(p.x)) tile('column',p.x,p.y);

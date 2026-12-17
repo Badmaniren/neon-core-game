@@ -2,10 +2,28 @@
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const VIEW_H = 390;
-let W, H;
+let W, H, stickInset, buttonInset, wallLimit;
 function resize() {
   const width = Math.max(562, Math.min(1120, Math.round(window.innerWidth * VIEW_H / Math.max(1, window.innerHeight))));
-  if (W === width) return false;
+  // Measure only on layout changes. Use canvas units so letterboxing,
+  // CSS size limits and the phone's cutout all share the same bounds.
+  let left = 0, right = 0, limit = 0;
+  if (window.matchMedia?.('(pointer: coarse) and (orientation: landscape)').matches) {
+    const view = canvas.getBoundingClientRect();
+    const stick = document.getElementById('stick-zone').getBoundingClientRect();
+    const dash = document.getElementById('btn-dash').getBoundingClientRect();
+    if (view.width && stick.width && dash.width) {
+      const scale = width/view.width;
+      limit = Math.min(STONE.edge[2]-8,width*.4);
+      left = Math.min(limit, Math.ceil((stick.right-view.left)*scale)+4);
+      right = Math.min(limit, Math.ceil((view.right-dash.left)*scale)+4);
+    }
+  }
+  if (W === width && stickInset === left && buttonInset === right) return false;
+  stickInset = left;
+  buttonInset = right;
+  wallLimit = limit;
+  if (W === width) return true;
   W = width;
   H = VIEW_H;
   canvas.width = W; canvas.height = H;
@@ -406,6 +424,8 @@ function updateWorldEntities(dt) {
   const fallLook = Math.max(0, Math.min(95, (player.vy - 100) * .14));
   const targetCamY = Math.min(floorView, player.y - VIEW_H * .39 + fallLook);
   cam.x += (targetCamX - cam.x) * Math.min(1, dt * 8);
+  // A roll can briefly outrun the camera, especially beside a cutout.
+  cam.x = Math.max(player.x+player.w+buttonInset-W, Math.min(cam.x,player.x-stickInset));
   cam.y += (targetCamY - cam.y) * Math.min(1, dt * (player.vy > 150 ? 9.5 : 7));
   cam.y = Math.max(cam.y, player.y + player.h - VIEW_H + 40);
   if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 28);
@@ -419,7 +439,13 @@ function cameraX() {
   const look = Math.max(-40, Math.min(40, player.vx * lead));
   const margin = Math.min(115, W * .18);
   const center = player.x + player.w / 2 + look - W / 2;
-  return Math.max(-margin, Math.min(WORLD.roomWidth - W + margin, center));
+  // Keep the entrance framed, then reveal more wall behind the stick
+  // when retreating into the last few steps of the left corner.
+  const extra = Math.max(0,Math.min(wallLimit,stickInset+20)-margin);
+  const t = Math.max(0,1-player.x/Math.max(180,1.7*extra));
+  const left = margin + extra*t*t*(3-2*t);
+  const right = Math.max(margin,Math.min(wallLimit,buttonInset+8));
+  return Math.max(-left, Math.min(WORLD.roomWidth - W + right, center));
 }
 
 function enterRoom(number) {

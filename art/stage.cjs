@@ -324,6 +324,10 @@ function arch() {
 function edge() {
   const s=new Surface(128,498);
   bricks(s,0,498,22,43,2);
+  // Reuse the same courses of stone behind the mobile controls without
+  // advancing the random sequence that paints the throne.
+  const wall=new Surface(256,s.h);
+  wall.draw(s,0,0);
   for(let j=0;j<4;j++) {
     const x=64+j*12;
     s.box(x,0,11,498,rock[1]);
@@ -355,7 +359,13 @@ function edge() {
   seal(s,56,234,20);
   s.line(56,254,56,301,a[3]);s.line(56,214,56,159,a[3]);
   for(let i=0;i<20;i++)s.line(31+i*2,26,32+i*2,int(31,41),rock[2]);
-  tile('edge',s);
+  for (const x of [37,49,61]) {
+    wall.box(x,0,12,s.h,rock[0]);
+    wall.box(x+1,0,9,s.h,rock[1]);
+    wall.box(x+2,0,2,s.h,rock[2]);
+  }
+  wall.draw(s,128,0);
+  tile('edge',wall);
 }
 function brazier() {
   const s=new Surface(56,64);

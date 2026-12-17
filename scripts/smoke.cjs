@@ -190,6 +190,55 @@ async function checkLayouts(page) {
         const d=Math.hypot(a.x+a.width/2-b.x-b.width/2,a.y+a.height/2-b.y-b.height/2);
         if (d<(a.width+b.width)/2) failures.push('touch targets intersect');
       }
+      function checkCorners() {
+        enterRoom(3);
+        // A pressed button can fade, a thumb cannot. The resting body
+        // must clear both control groups even at the arena boundaries.
+        const view=box('game');
+        const left=box('stick-zone').right, right=box('btn-dash').left;
+        const clear=scroll=> {
+          const x=view.left+(player.x-scroll)*view.width/W;
+          return x>=left && x+player.w*view.width/W<=right;
+        };
+        for (const d of [0,4,30,55,90,130]) {
+          for (const x of [d,WORLD.roomWidth-player.w-d]) {
+            player.x=x;
+            if (!clear(cameraX())) failures.push('hero under thumb at '+x);
+            if (-cameraX()>STONE.edge[2] || cameraX()+W-WORLD.roomWidth>STONE.edge[2]) {
+              failures.push('view beyond end wall');
+            }
+          }
+        }
+        // Check the actual following camera during a run and a late roll.
+        for (const dir of [-1,1]) for (const roll of [false,true]) {
+          enterRoom(3);
+          WORLD.enemies = [];
+          WORLD.barrels = [];
+          const end=dir<0 ? 0 : WORLD.roomWidth-player.w;
+          player.x=end-320*dir;
+          input.x=dir;
+          cam.x=cameraX();
+          for (let tick=0;tick<160;tick++) {
+            if (roll && tick===88) input.dashPressed=true;
+            update(Physics.STEP);
+            if (!clear(cam.x)) {
+              failures.push('hero crossed controls on tick '+tick+' toward '+dir);
+              break;
+            }
+          }
+          if (player.x!==end) failures.push('missed arena boundary '+end);
+        }
+      }
+      if (innerWidth>innerHeight) {
+        checkCorners();
+        const style=document.getElementById('hud').style;
+        const insets=['--safe-area-inset-left','--safe-area-inset-right'];
+        for (const prop of insets) style.setProperty(prop,'10vh');
+        resize();
+        checkCorners();
+        for (const prop of insets) style.removeProperty(prop);
+        resize();
+      }
       const fits = id => {
         const m = document.getElementById(id);
         if (m.scrollHeight > innerHeight + 1 || m.scrollWidth > innerWidth + 1) failures.push(id + ' overflow');
