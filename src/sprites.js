@@ -2,10 +2,10 @@
 // between the feet. Simulation boxes and visual extents are independent.
 const Actors = (() => {
   const sheet = Assets.images.actors;
-  const flash = document.createElement('canvas');
-  flash.width = flash.height = 192;
-  const mask = flash.getContext('2d');
-  mask.imageSmoothingEnabled = false;
+  // Repainting one shared canvas after every draw forces pending sprite
+  // copies to flush. Keep a small FIFO of trimmed atlas masks instead.
+  const masks = new Map();
+  const MASK_LIMIT = 24;
   const tau = Math.PI * 2;
   const { sin, cos, floor, round, min, max } = Math;
   const wrap = t => t - floor(t);
@@ -19,12 +19,25 @@ const Actors = (() => {
 
   function silhouette(rect, tint) {
     const [x,y,w,h] = rect;
-    mask.clearRect(0,0,w,h);
+    const key=x+','+y+tint;
+    if (masks.has(key)) return masks.get(key);
+    let flash;
+    if (masks.size===MASK_LIMIT) {
+      const oldest=masks.keys().next().value;
+      flash=masks.get(oldest);
+      masks.delete(oldest);
+    } else flash=document.createElement('canvas');
+    flash.width=w;
+    flash.height=h;
+    const mask=flash.getContext('2d');
+    mask.imageSmoothingEnabled=false;
     mask.drawImage(sheet,x,y,w,h,0,0,w,h);
     mask.globalCompositeOperation = 'source-in';
     mask.fillStyle = tint;
     mask.fillRect(0,0,w,h);
     mask.globalCompositeOperation = 'source-over';
+    masks.set(key,flash);
+    return flash;
   }
 
   function paint(rect, tint, evading = false) {
@@ -32,14 +45,14 @@ const Actors = (() => {
     if (evading) {
       // One-pixel rim is visible during the dodge only. No strobe or
       // full-body flash, including when the roll ends against a wall.
-      silhouette(rect,'#a1edffdc');
+      const flash=silhouette(rect,'#a1edffdc');
       ctx.drawImage(flash,0,0,w,h,-ox-1,-oy,w,h);
       ctx.drawImage(flash,0,0,w,h,-ox+1,-oy,w,h);
       ctx.drawImage(flash,0,0,w,h,-ox,-oy-1,w,h);
     }
     ctx.drawImage(sheet, x,y,w,h, -ox,-oy,w,h);
     if (tint) {
-      silhouette(rect,tint);
+      const flash=silhouette(rect,tint);
       ctx.drawImage(flash,0,0,w,h,-ox,-oy,w,h);
     }
   }

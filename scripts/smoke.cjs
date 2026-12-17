@@ -77,6 +77,55 @@ async function checkGestures(page, touch, center) {
   console.log('OK  three fingers, run/attack/turn, jump/attack, air and ground dodge, background and return');
 }
 
+async function checkFlashMasks(page) {
+  const result=await page.evaluate(()=>{
+    enterRoom(1);
+    const masks=new Set();
+    const draw=ctx.drawImage;
+    ctx.drawImage=function(image,...rest) {
+      if (image instanceof HTMLCanvasElement) masks.add(image);
+      return draw.call(this,image,...rest);
+    };
+    ctx.save();
+    try {
+      ctx.translate(0,-95);
+      const e=createEnemyObj('stalker',200,WORLD.FLOOR_Y,1,100);
+      Object.assign(e,{grounded:true,vx:150,flashTimer:.1,stepPhase:0});
+      const sample=()=>{
+        ctx.clearRect(90,240,240,220);
+        Actors.enemy(e);
+        return ctx.getImageData(90,145,240,220).data;
+      };
+      const first=sample();
+      e.flashTimer=0;
+      const plain=sample();
+      e.flashTimer=.1;
+      // Force eviction across different sprite sizes, poses and colours.
+      for (const type of ['stalker','wraith','warden','boss']) {
+        const other=createEnemyObj(type,200,WORLD.FLOOR_Y,1,100);
+        Object.assign(other,{grounded:true,vx:150,flashTimer:.1});
+        for(let i=0;i<16;i++) {
+          other.stepPhase=i*Math.PI/8;
+          Actors.enemy(other);
+          Object.assign(other,{state:'windup',timer:i/16,atkDuration:1});
+          Actors.enemy(other);
+          other.state='chase';
+        }
+      }
+      const repeated=sample();
+      return {visible:first.some((v,i)=>plain[i]!==v),same:first.every((v,i)=>repeated[i]===v),
+        canvases:masks.size,bytes:Array.from(masks,c=>c.width*c.height*4).reduce((a,b)=>a+b,0)};
+    } finally {
+      ctx.restore();
+      ctx.drawImage=draw;
+      render();
+    }
+  });
+  assert.ok(result.visible && result.same && result.canvases>0 && result.canvases<=24 &&
+    result.bytes<1024*1024,JSON.stringify(result));
+  console.log('OK  hit flash survives repeated mask eviction within the canvas budget');
+}
+
 async function checkDefeat(page) {
   for (const reducedMotion of ['no-preference','reduce']) {
     await page.emulateMedia({reducedMotion});
@@ -376,6 +425,7 @@ async function smoke() {
       }
     });
     console.log('OK  boss room and all attack animations');
+    await checkFlashMasks(page);
     await checkSound(page);
     await checkBook(page, touch);
     await checkLayouts(page);

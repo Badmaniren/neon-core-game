@@ -49,7 +49,16 @@ def capture():
             if r > 150 and g < r*.42 and b < r*.55:
                 scarf.append(x)
     position = round(sum(scarf)/len(scarf)) if len(scarf) > 16 else 0
-    return (w, h, sunset, health, position), raw[offset:]
+    # A blank WebView during task switching can also hide the sky and HUD.
+    # Require the light lettering on the pause panel itself.
+    title = 0
+    for y in range(int(h*.16), int(h*.30), 2):
+        for x in range(int(w*.43), int(w*.57), 2):
+            i = (y*w+x)*4 + offset
+            r, g, b = raw[i:i+3]
+            if r > 216 and g > 193 and b > 152:
+                title += 1
+    return (w, h, sunset, health, position, title), raw[offset:]
 
 
 def verify(name, check):
@@ -63,7 +72,7 @@ def verify(name, check):
                 raise
             print("Emulator busy during screenshot, retrying", flush=True)
             continue
-        print(f"{name}: dimensions, sunset and health samples, scarf X {frame}", flush=True)
+        print(f"{name}: dimensions, sunset, health, scarf X, title {frame}", flush=True)
         if check(*frame):
             save(name, frame[:2], pixels)
             return frame
@@ -86,28 +95,46 @@ def save(name, size, pixels):
         + chunk(b"IDAT", zlib.compress(scanlines)) + chunk(b"IEND", b""))
 
 
-def running(w, h, sunset, health, scarf):
+def running(w, h, sunset, health, scarf, title):
     return w > h and sunset > w*h*.0005 and health > w*h*.00005 and h*.45 < scarf < h*.68
 
 
-if __name__ == "__main__":
+def launch():
     print(adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity").decode())
+
+
+if __name__ == "__main__":
+    launch()
     sleep(5)  # The activity is launched before WebView finishes its cold start.
-    w, h, initial, hp, _ = verify("game", running)
+    w, h, initial, hp, _, _ = verify("game", running)
+
+    def paused(width, height, sky, red, scarf, title):
+        return (width == w and height == h and sky < initial*.23 and red < hp*.25
+                and not scarf and title > 30)
+
     adb("shell", "input", "tap", int(w - h*.096), int(h*.084))
-    verify("pause", lambda w, h, sky, red, scarf: sky < initial*.23 and red < hp*.25 and not scarf)
+    verify("pause", paused)
     # Android can consume Escape before WebView receives a key event.
     # Test the same Resume button a player actually uses on a phone.
     adb("shell", "input", "tap", int(w*.67), int(h*.82))
-    *_, start_x = verify("resumed", running)
+    verify("resumed", running)
+    # Return to the same activity and expect a real pause before continuing.
+    pid = adb("shell", "pidof", PACKAGE).strip()
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    sleep(2)
+    launch()
+    verify("foreground", paused)
+    assert pid and adb("shell", "pidof", PACKAGE).strip() == pid
+    adb("shell", "input", "tap", int(w*.67), int(h*.82))
+    *_, start_x, _ = verify("continued", running)
     # Software rendering can deliver both ends of a timed swipe before
     # the next WebView frame. Hold a real pointer through the observation.
     x, y = int(h*.30), int(h*.79)
     adb("shell", "input", "touchscreen", "motionevent", "DOWN", x, y)
     try:
         adb("shell", "input", "touchscreen", "motionevent", "MOVE", int(h*.345), y)
-        verify("walk", lambda w, h, sky, red, scarf: red > 0 and scarf > start_x + h*.12)
+        verify("walk", lambda w, h, sky, red, scarf, title: red > 0 and scarf > start_x + h*.12)
     finally:
         adb("shell", "input", "touchscreen", "motionevent", "UP", int(h*.345), y)
     assert adb("shell", "pidof", PACKAGE).strip()
-    print("Android OK: landscape, live scene, touch pause, resume, stick movement")
+    print("Android OK: landscape, live scene, touch pause, HOME, foreground pause, resume, stick movement")

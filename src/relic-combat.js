@@ -223,7 +223,8 @@ const RelicCombat = (() => {
 
   function tick(dt) {
     for (let j=WORLD.relicFx.length-1;j>=0;j--) {
-      if ((WORLD.relicFx[j].life-=dt)<=0) WORLD.relicFx.splice(j,1);
+      // 120 subtractions from a one-second effect leave ~1e-15 seconds.
+      if ((WORLD.relicFx[j].life-=dt)<=1e-8) WORLD.relicFx.splice(j,1);
     }
     for (let j=WORLD.echoes.length-1;j>=0;j--) {
       const pulse=WORLD.echoes[j];

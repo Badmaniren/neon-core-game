@@ -159,15 +159,15 @@ function updateEffects(dt) {
   for (let i = WORLD.particles.length - 1; i >= 0; i--) {
     const pt = WORLD.particles[i];
     pt.vy += pt.gravity * dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
-    if (pt.life <= 0) WORLD.particles.splice(i, 1);
+    if (pt.life <= 1e-8) WORLD.particles.splice(i, 1);
   }
   for (let i = WORLD.lightningBolts.length - 1; i >= 0; i--) {
     WORLD.lightningBolts[i].life -= dt;
-    if (WORLD.lightningBolts[i].life <= 0) WORLD.lightningBolts.splice(i, 1);
+    if (WORLD.lightningBolts[i].life <= 1e-8) WORLD.lightningBolts.splice(i, 1);
   }
   for (let i = WORLD.floatTexts.length - 1; i >= 0; i--) {
     const ft = WORLD.floatTexts[i];
     ft.y += ft.vy * dt; ft.life -= dt;
-    if (ft.life <= 0) WORLD.floatTexts.splice(i, 1);
+    if (ft.life <= 1e-8) WORLD.floatTexts.splice(i, 1);
   }
 }
