@@ -81,3 +81,24 @@ test('the first frame after a suspended altar cannot replay the last 100 ms of c
   g.loop(90021);
   assert.ok(now()>before);
 });
+
+test('Capacitor pause alone freezes combat and releases every input until manual resume',()=>{
+  const g=game(.5);
+  const {player:p,document:d,input}=g;
+  g.fire('keydown',{code:'KeyD'});
+  d.getElementById('btn-jmp').fire('pointerdown',{button:0,pointerId:7});
+  g.loop(20);
+  assert.ok(p.vy<0 && input.jumpHeld && input.x>0);
+  d.getElementById('btn-atk').fire('pointerdown',{button:0,pointerId:9});
+  const pose=[p.x,p.y,p.vx,p.vy];
+  d.fire('pause');
+  d.fire('pause');
+  d.fire('resume');
+  g.loop(4500);
+  assert.deepEqual([p.x,p.y,p.vx,p.vy],pose);
+  assert.equal(d.getElementById('pause-modal').hidden,false);
+  assert.ok(!input.x && !input.jumpHeld && !input.atkPressed && !input.jumpBuffer);
+  g.pauseGame(false);
+  g.loop(4520);
+  assert.ok(p.y<pose[1] && p.atkCd===0);
+});

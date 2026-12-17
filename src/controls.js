@@ -112,6 +112,9 @@ const Controls = (() => {
     window.addEventListener('keyup', e => release(e.code));
     window.addEventListener('blur', () => pause(true));
     window.addEventListener('pagehide', () => pause(true));
+    // Capacitor forwards Activity.onPause to document. HOME may suspend
+    // the WebView without either blur or a visibility change.
+    document.addEventListener('pause', () => pause(true));
     document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
     document.getElementById('btn-pause').addEventListener('click', () => pause(true));
     document.getElementById('btn-resume').addEventListener('click', () => pause(false));
