@@ -40,6 +40,11 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+          cache: gradle
+          # Capacitor generates the Gradle files from these pinned inputs.
+          cache-dependency-path: |
+            package-lock.json
+            scripts/android.cjs
 
       - name: Install pinned build tools
         run: npm ci --ignore-scripts --no-fund --no-audit
