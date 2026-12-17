@@ -2,27 +2,14 @@
 // their cooldowns on one input tick. Cooldowns survive an interruption.
 function interruptAction() {
   player.atkTimer = player.comboWindow = player.comboStep = player.parryWindow = 0;
-  player.skidTimer = player.offBalanceTimer = player.flipAngle = 0;
+  player.rollBrake = player.skidTimer = player.landing = player.offBalanceTimer = player.flipAngle = 0;
   player.downSmash = player.isWallFlipping = player.climbing = player.variableJump = false;
   input.attackBuffer = 0;
 }
 
 function startRoll() {
   interruptAction();
-  const recovery = player.knockdown;
-  player.knockdown = false;
-  player.knockdownTimer = 0;
-  player.recoveryRoll = recovery;
-  player.dashDuration = recovery ? 0.24 : 0.22;
-  player.dashTimer = player.dashDuration;
-  player.dashCd = player.dashCdMax * (recovery ? 0.5 : 1);
-  player.invuln = Math.max(player.invuln, recovery ? 0.35 : 0.28);
-  if (input.x) player.facing = Math.sign(input.x);
-  player.vx = player.facing * (recovery ? 520 : 680);
-  player.vy = recovery ? -190 : 0;
-  sfx.dash();
-  spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#c4a46c', 10, 160, 0);
-  if (recovery) addFloatText(player.x + player.w / 2, player.y - 18, 'Перекат', '#a2e2ef', true);
+  Motion.start(player);
 }
 
 const PARRY_DURATION = .28;
@@ -55,9 +42,7 @@ function updateActions(dt) {
   if (input.dashPressed && player.dashCd <= 0 && player.dashTimer <= 0) startRoll();
   input.dashPressed = false;
   if (player.dashTimer > 0) {
-    input.jumpBuffer = input.attackBuffer = 0;
-    input.atkPressed = input.parryPressed = false;
-    player.flipAngle = 2 * Math.PI * (1 - player.dashTimer / player.dashDuration);
+    Motion.propel(player, dt);
     for (let i = WORLD.barrels.length - 1; i >= 0; i--) {
       const b = WORLD.barrels[i];
       if (rectOverlap(player.x, player.y, player.w, player.h, b.x, b.y, b.w, b.h)) breakBarrel(i);
@@ -82,7 +67,7 @@ function updateActions(dt) {
   if (input.parryPressed && canParry()) {
     player.parryWindow = PARRY_DURATION;
     player.parryCd = player.parryCdMax;
-    player.skidTimer = 0;
+    player.rollBrake = player.skidTimer = player.landing = 0;
     if (input.x) player.facing = Math.sign(input.x);
     player.vx *= 0.2;
     sfx.slash(1);
@@ -101,7 +86,7 @@ function updateActions(dt) {
 
 function startAttackSwing() {
   if (input.x) player.facing = Math.sign(input.x);
-  player.skidTimer = 0;
+  player.rollBrake = player.skidTimer = player.landing = 0;
   if (!player.grounded && input.y > 0.4) {
     player.atkHitChecked = true;
     player.comboWindow = player.comboStep = 0;

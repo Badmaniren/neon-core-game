@@ -26,13 +26,16 @@ test('one second of jump, run and dash gives the same result from 20 to 144 Hz',
   for (const hz of [20, 30, 60, 90, 144]) assert.deepEqual(trace(hz), baseline, String(hz));
 });
 
-test('long stalls have a bounded catch-up, dash release stops the roll', () => {
+test('long stalls have a bounded catch-up, roll brakes within its original range', () => {
   const { player: p, input, loop } = game();
   input.dashPressed = true;
   loop(5000);
   assert.ok(p.dashTimer > 0 && p.x - 110 <= 69);
   loop(5100);
   loop(5200);
+  assert.ok(p.vx > 0 && p.vx < 300, 'still braking at 300 ms');
+  loop(5300);
+  loop(5400);
   assert.ok(p.x - 110 < 160);
   assert.equal(p.vx, 0);
 });

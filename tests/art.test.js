@@ -39,12 +39,32 @@ test('every actor action has a complete sequence, valid pivots and bounded flash
         if (action === 'roll' || action === 'knockdown') {
           assert.ok(Math.abs(h-oy) <= 2, set + '/' + action + ' loses ground contact');
         }
+        if (actions === heroActions && ['land','brace','plant','strideOut','skid','idle'].includes(action)) {
+          assert.equal(h-oy,1,set + '/' + action + ' must rest on the floor');
+        }
+        if (action === 'brace') assert.equal(w-ox,17,'the palm stays against the wall');
         if (action.startsWith('swing') || (action === 'strike' && !set.endsWith('Bare'))) {
           const [tx, ty] = frame.slice(6);
           assert.ok(tx + ox >= 0 && tx + ox < w && ty + oy >= 0 && ty + oy < h, set + '/' + action);
           if (set !== 'wraith') assert.ok(h - oy <= 5, set + ' strike clipping below the floor');
         }
       }
+    }
+  }
+});
+
+test('deduplicated atlas rectangles have at least a one-pixel gutter', () => {
+  const atlas = readTable('atlas.js','ATLAS');
+  const rects = new Map();
+  for (const set of Object.values(atlas)) for (const frames of Object.values(set)) {
+    for (const r of frames) rects.set(r.slice(0,4).join(),r);
+  }
+  const sorted = [...rects.values()].sort((a,b)=>a[1]-b[1]);
+  for (let i=0; i<sorted.length; i++) {
+    const [x,y,w,h] = sorted[i];
+    for (let j=i+1; j<sorted.length && sorted[j][1]<=y+h; j++) {
+      const [left,,width] = sorted[j];
+      assert.ok(left>x+w || left+width<x, 'atlas pixels can bleed into the adjacent sprite');
     }
   }
 });

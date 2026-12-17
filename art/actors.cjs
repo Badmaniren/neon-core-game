@@ -3,6 +3,7 @@ const { ink, bronze, red, blue, families, leg, arm, shoulderPlate, torso } = req
 const head = require('./heads.cjs');
 const weapon = require('./arms.cjs');
 const { pose } = require('./poses.cjs');
+const roll = require('./roll.cjs');
 const { sin } = Math;
 
 function mantle(s,q,x,y,m,kind) {
@@ -90,13 +91,20 @@ function tumble(body, angle, offset) {
 }
 
 function actor(kind,action,t,gear='greatsword',disarmed=false) {
+  if (action==='roll' || action==='plant' || action==='strideOut') {
+    return roll(action,t,gear,mantle,scarf);
+  }
   const body=new Surface(240,210,120,155);
   const f=families[kind], q=pose(kind,action,t);
-  const spinning = action==='roll'||action==='flip'||action==='knockdown';
-  const angle = action==='knockdown' ? -1.42 * Math.min(1, .27 + t*1.35) : q.phase;
+  const spinning = action==='flip'||action==='knockdown';
+  const angle = action==='knockdown' ? -1.42 * Math.min(1, .27 + t*1.35) : q.rotationAngle;
   const s = spinning ? tumble(body,angle,action==='flip'?32:26) : body;
   const spectral=kind==='wraith', hero=kind==='guard';
   const heavy=kind==='warden'||kind==='boss';
+  if (hero && !spinning) {
+    q.tucked = q.y > -19;
+    if (gear==='hammer' && ['idle','run','land','skid'].includes(action)) q.hand[1]-=4;
+  }
   const m=f.plate, a=f.accent;
   if (kind==='boss' && action!=='run') {
     q.front[0]+=4; q.back[0]-=3;
@@ -137,7 +145,7 @@ function actor(kind,action,t,gear='greatsword',disarmed=false) {
   collar.path(c[4],-9,-5,0,-2,8,-3);
   collar.line(c[2],-4,0,4,1);
   if(heavy) collar.path(a[4],-9,-2,3,5,10,-1);
-  if (q.hidden && (action==='hang'||action==='wall')) {
+  if (q.hidden && (action==='hang'||action==='wall'||action==='brace')) {
     // Sheathed behind the body, leaving both hands free.
     s.line(x-13,y+10,x-19,y+30,ink,4);
     s.line(x-13,y+10,x-19,y+30,a[2],2);

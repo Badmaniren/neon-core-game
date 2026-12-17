@@ -109,22 +109,67 @@ function pose(kind, action, t) {
       Object.assign(q, { x:-1, y:-20, lean:0, front:[11,-11], back:[-5,-1], wind:.16,
         hand:[16,-58], other:[13,-58], angle:-1.7, hidden:true, pitch:-.17 });
       break;
-    case 'roll':
-      Object.assign(q, { x:-6, y:-22, lean:2, front:[8,-12+4*wave], back:[-6,-11-wave*4],
-        wind:.91, hand:[12,-27+wave*3], other:[13,-31], hidden:true, pitch:.54, lift:8 });
+    case 'airDash':
+      Object.assign(q, { x:-4, y:-26, lean:13, front:[13,-15+4*t], back:[-23,-20+6*t],
+        wind:.98, hand:[-10,-27], other:[26,-36], angle:3.2-t*.34, pitch:.32, lift:2 });
       break;
-    case 'flip':
-      Object.assign(q, { x:-5, y:-30, lean:4, front:[11,-18+wave*5], back:[-6,-11-wave*5], wind:.7,
-        hand:[8,-26], other:[14,-38], hidden:true, pitch:.35, lift:2 });
+    case 'brace': {
+      // World-space palm at the face of a column (body half width is 16).
+      // The elbow folds first, then the shoulders push back from the stone.
+      const [x,y,lean,hy,oy,back,wind,pitch] = keyframes([
+        [0,-8,-18,5,-32,-39,-23,.99,.18],
+        [.25,-7,-14,3,-32,-38,-23,.84,.22],
+        [.58,-8,-19,4,-32,-40,-19,.55,.1],
+        [1,-6,-26,2,-34,-44,-12,.14,-.05]
+      ],t);
+      Object.assign(q,{x,y,lean,front:[4,-1],back:[back,-1],pitch,lift:0,wind,
+        hand:[11,hy],other:[11,oy],hidden:true});
       break;
+    }
+    case 'land': {
+      // Heel contact, deep compression, rear knee comes through, recover.
+      const [x,y,lean,hx,hy,angle,off,oy,back,by,pitch,wind] = keyframes([
+        [0,0,-25,3,-15,-37,3.44,21,-32,-16,-9,.21,.68],
+        [.16,-1,-18,7,-17,-30,3.56,22,-17,-19,-4,.39,.79],
+        [.32,-4,-12,10,-19,-21,3.17,21,-5,-20,-1,.46,.69],
+        [.53,-4,-16,7,-11,-24,3.33,22,-12,-18,-1,.3,.49],
+        [.74,-2,-22,4,6,-27,4.95,18,-23,-14,-1,.12,.27],
+        [1,0,-26,2,12,-27,6.66,15,-30,-11,-1,0,.12]
+      ],t);
+      Object.assign(q,{x,y,lean,front:[11,-1],back:[back,by],pitch,lift:0,wind,
+        hand:[hx,hy],other:[off,oy],angle});
+      break;
+    }
+    case 'flip': {
+      // Pushing off the wall, fold tighter through the apex and extend
+      // the leading leg as the upper body opens up again.
+      const [fx,fy,bx,by,lean,pitch,hx,hy] = keyframes([
+        [0,11,-9,-17,-3,5,-.23,12,-38],
+        [.2,10,-14,-14,-9,8,.19,15,-28],
+        [.49,4,-19,-7,-18,8,.47,11,-22],
+        [.77,6,-17,-6,-12,7,.39,13,-28],
+        [1,10,-12,-15,-6,4,-.14,-12,-34]
+      ],t);
+      Object.assign(q,{x:-4,y:-30,lean,pitch,front:[fx,fy],back:[bx,by],wind:.74,
+        hand:[hx,hy],other:[14,-35],hidden:true,lift:0,rotationAngle:phase-.62*wave});
+      break;
+    }
     case 'knockdown':
       Object.assign(q, { x:0, y:-24, lean:-4, front:[6,-1], back:[-4,-4],
         hand:[-10,-25], other:[9,-22], wind:.6*(1-t), hidden:true, pitch:-.08, lift:0 });
       break;
-    case 'skid':
-      Object.assign(q, { x:-3, y:-18, lean:-6, pitch:.12, front:[20,-1], back:[-7,-1],
-        hand:[3,-21], other:[12,-33], angle:.17, wind:.72 });
+    case 'skid': {
+      const [x,y,lean,front,back,hx,hy,angle,wind] = keyframes([
+        [0,0,-23,3,14,-10,-5,-29,2.87,.97],
+        [.24,-2,-19,-4,20,-6,0,-25,3.84,.86],
+        [.52,-5,-16,-8,23,-10,7,-20,5.44,.62],
+        [.78,-3,-20,-4,16,-12,10,-24,6.43,.32],
+        [1,0,-26,2,10,-11,12,-27,6.66,.12]
+      ], t);
+      Object.assign(q, {x,y,lean,front:[front,-1],back:[back,-1],hand:[hx,hy],
+        angle,wind,other:[14,-32],pitch:.15,lift:0});
       break;
+    }
     case 'parry':
       Object.assign(q, { x:-3, y:-21, lean:3, pitch:.16, front:[16,-1], back:[-13,-1],
         hand:[14,-33], other:[17,-34], angle:-1.34, wind:.24 });
@@ -168,7 +213,8 @@ function pose(kind, action, t) {
   return q;
 }
 
-const heroActions = { idle:10, run:12, rise:4, fall:4, wall:3, hang:4, roll:16, flip:16, knockdown:6, skid:2, parry:3,
+const heroActions = { idle:10, run:12, rise:4, fall:4, wall:3, hang:4, roll:15, plant:9, strideOut:6,
+  airDash:5, flip:16, knockdown:6, skid:8, brace:7, land:8, parry:3,
   wounded:2, stun:4, plunge:3, swing1:13, swing2:13, swing3:13 };
 const enemyActions = {idle:8,run:10,rise:3,fall:3,windup:8,strike:6,stun:3,wounded:2,crawl:3};
 module.exports = { pose, heroActions, enemyActions };

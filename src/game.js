@@ -23,12 +23,10 @@ const GRAVITY = Physics.GRAVITY;
 let hitstopTimer = 0;
 const cam = { x: 0, y: 0, shake: 0 };
 
-// =====================================================
-// 2. ИГРОК (КРУПНЫЙ 14-СУСТАВНЫЙ СКЕЛЕТ, САЛЬТО, ЗАНОС)
-// =====================================================
+// Run upgrades survive the door. Kinematic and action state never does.
 const newRun = () => ({
   noOverswing: false,
-  weaponType: 'greatsword', // 'greatsword' | 'daggers' | 'hammer'
+  weaponType: 'greatsword',
   moveSpeed: 310,
   hp: 100, maxHp: 100,
   dmg: 28,
@@ -43,7 +41,7 @@ const newRun = () => ({
 });
 
 const newPlayerState = () => ({
-  x: 120, y: 350, w: 32, h: 64, // Крупный детализированный рост!
+  x: 120, y: 350, w: 32, h: 64,
   vx: 0, vy: 0,
   facing: 1,
   grounded: true,
@@ -53,20 +51,27 @@ const newPlayerState = () => ({
   grabCooldown: 0,
   climbing: false,
   variableJump: false,
-  skidTimer: 0,         // Тормозной путь по инерции!
-  offBalanceTimer: 0,   // Перевес тяжёлого оружия при промахе
+  skidTimer: 0,
+  wallImpact: 0,
+  landing: 0,
+  landDuration: 0,
+  offBalanceTimer: 0,
   knockdown: false,
   knockdownTimer: 0,
   comboStep: 0,
   comboWindow: 0,
   atkTimer: 0,
   atkDuration: 0.28,
-  atkHitChecked: false, // Флаг момента удара клинком в середине замаха
+  atkHitChecked: false,
   atkCd: 0,
   atkCdMax: 0.3,
   downSmash: false,
   dashTimer: 0,
-  dashDuration: 0.22,
+  dashDuration: Motion.drive,
+  rollBrake: 0,
+  rollEntry: 0,
+  rollRunOut: false,
+  airDash: false,
   recoveryRoll: false,
   dashCd: 0,
   dashCdMax: 0.62,
@@ -74,12 +79,11 @@ const newPlayerState = () => ({
   parryCd: 0,
   parryCdMax: 0.58,
   invuln: 0,
-  // Кинематика суставов
   stepPhase: 0,
   lastStepSign: 1,
   squashY: 1.0,
-  flipAngle: 0,         // Угол сальто при отскоке от стены или кувырке!
-  isWallFlipping: false,// Настоящее сальто назад с группировкой при Wall-Jump!
+  flipAngle: 0,
+  isWallFlipping: false,
   trail: []
 });
 
@@ -140,9 +144,6 @@ function openRelicModal() {
   cardsContainer.children[0].focus();
 }
 
-// =====================================================
-// 4. ФИЗИКА ДВИЖЕНИЯ: НАСТОЯЩИЙ ТОРМОЗНОЙ ПУТЬ, САЛЬТО И LEDGE-GRAB
-// =====================================================
 function update(dt) {
   if (pendingRoom !== null || pausedForModal || paused) return;
   if (hitstopTimer > 0) { hitstopTimer -= dt; return; }
@@ -156,25 +157,16 @@ function update(dt) {
     player.comboWindow -= dt;
     if (player.comboWindow <= 0) player.comboStep = 0;
   }
-  if (player.dashTimer > 0) {
-    player.dashTimer -= dt;
-    if (player.dashTimer <= 0) {
-      player.recoveryRoll = false;
-      // Do not carry the full roll impulse into walking or air control.
-      player.vx = Math.sign(player.vx) * Math.min(Math.abs(player.vx), player.moveSpeed * Math.abs(input.x));
-      player.flipAngle = 0;
-    }
-  }
+  Motion.tick(player,dt);
   if (player.dashCd > 0) player.dashCd -= dt;
   if (player.parryWindow > 0) player.parryWindow -= dt;
   if (player.parryCd > 0) player.parryCd -= dt;
   if (player.invuln > 0) player.invuln -= dt;
-  if (player.skidTimer > 0) player.skidTimer -= dt;
   if (player.offBalanceTimer > 0) player.offBalanceTimer -= dt;
 
   player.squashY += (1.0 - player.squashY) * Math.min(1, dt * 16);
 
-  // А) ВИС НА УСТУПЕ (LEDGE GRAB) — РУКИ ЧЁТКО ЛЕЖАТ НА УГЛУ КАМНЯ!
+  // A ledge owns movement input for the entire tick, even on release.
   if (player.ledgeGrab) {
     player.vx = 0; player.vy = 0;
     player.x = player.ledgeGrab.x;
@@ -201,28 +193,15 @@ function update(dt) {
 
   updateActions(dt);
 
-  // Short, cancellable braking on a grounded reversal. Releasing the
-  // stick never accelerates the player in the opposite direction.
   if (player.dashTimer <= 0) {
     if (player.atkTimer > 0 || player.offBalanceTimer > 0 || player.knockdown || player.parryWindow > 0) {
       player.vx *= Math.exp(-4 * dt);
-    } else {
-      const dir = Math.sign(input.x);
-      const reversing = dir && player.grounded && player.vx * dir < 0;
-      if (!reversing) player.skidTimer = 0;
-      if (reversing && player.skidTimer <= 0 && Math.abs(player.vx) > 215) {
-        player.skidTimer = 0.13;
-        sfx.step();
-        spawnParticles(player.x + player.w / 2, player.y + player.h, '#baa483', 6, 95, 260);
-      }
-      if (dir && player.skidTimer <= 0 && !player.isWallFlipping) player.facing = dir;
-      const accel = player.grounded ? (reversing ? 2450 : dir ? 1550 : 2050) : (dir ? 930 : 300);
-      player.vx = Physics.approach(player.vx, player.moveSpeed * input.x, accel * dt);
-    }
+    } else Motion.steer(player,dt);
   }
 
-  // 5. Гравитация и Wall-Slide
-  if (player.dashTimer <= 0 || player.recoveryRoll) {
+  // A short air dash suspends the fall on launch. Leaving the edge
+  // during a ground roll or recovering from a knockdown never does.
+  if (!player.airDash || player.dashTimer < player.dashDuration - .075) {
     let g = GRAVITY;
     if (player.variableJump && !input.jumpHeld) {
       player.vy = Physics.releaseJump(player.vy);
@@ -239,21 +218,19 @@ function update(dt) {
     }
   }
 
-  // 6. Прыжок + САЛЬТО С ГРУППИРОВКОЙ ПРИ ОТСКОКЕ ОТ СТЕНЫ!
   if (input.jumpBuffer > 0 && player.dashTimer <= 0 && !player.downSmash && !player.knockdown && player.offBalanceTimer <= 0) {
     if (player.grounded || player.coyoteTimer > 0) {
       player.vy = -Physics.JUMP_SPEED;
       player.variableJump = true;
       player.grounded = false;
       player.coyoteTimer = 0;
-      player.skidTimer = 0;
+      player.rollBrake = player.skidTimer = player.landing = 0;
       input.jumpBuffer = 0;
       player.squashY = 1.24;
       sfx.jump();
       spawnParticles(player.x + player.w / 2, player.y + player.h, '#9296a0', 8, 130, 200);
     } else if (player.grabCooldown <= 0 && player.wallDir !== 0 && !player.grounded) {
       player.grabCooldown = 0.25;
-      // ОТСКОК ОТ СТЕНЫ С ЗАКРУТКОЙ В САЛЬТО НАЗАД!
       player.vy = -555;
       player.variableJump = true;
       player.vx = -player.wallDir * 410;
@@ -278,13 +255,16 @@ function update(dt) {
   }
   player.wallDir = Physics.moveX(player, travel, WORLD.platforms);
   if (player.wallDir) {
+    if (player.dashTimer > 0) Motion.plantFoot(player,true);
+    else if (player.grounded && Math.abs(player.vx)>205) player.wallImpact = Motion.brace;
     if (!player.climbing) player.vx = 0;
-    player.skidTimer = 0;
-  }
+    player.skidTimer = player.rollBrake = 0;
+  } else player.wallImpact = 0;
   const impactVy = player.vy;
   const dropping = input.y > 0 && !player.downSmash && !player.knockdown && player.dashTimer <= 0;
   const support = Physics.moveY(player, player.vy * dt, WORLD.platforms, dropping);
   player.grounded = Boolean(support);
+  if (!support || Math.abs(player.vx)>110) player.landing = 0;
   if (support) {
     landOn(support.y, impactVy);
   } else if (wasGrounded && dropping) {
@@ -310,7 +290,7 @@ function update(dt) {
   }
 
   // Drive footsteps from distance travelled, not acceleration into a wall.
-  if (player.grounded && player.dashTimer <= 0 && player.skidTimer <= 0 && Math.abs(player.vx) > 20) {
+  if (player.grounded && !player.landing && player.dashTimer <= 0 && player.skidTimer <= 0 && player.rollBrake <= 0 && Math.abs(player.vx) > 20) {
     player.stepPhase += Math.abs(player.x - oldX) * Physics.STRIDE_PHASE;
     const curSign = Math.sin(player.stepPhase) >= 0 ? 1 : -1;
     if (curSign !== player.lastStepSign) {
@@ -324,8 +304,9 @@ function update(dt) {
     player.variableJump = player.climbing = false;
     player.isWallFlipping = false;
     if (player.dashTimer <= 0) player.flipAngle = 0;
+    if (player.downSmash) player.atkTimer = 0;
     if (vyBefore > 220) {
-      player.squashY = Math.max(0.7, 1.0 - (vyBefore / 1600));
+      Motion.land(player,vyBefore);
       sfx.step();
       spawnParticles(player.x + player.w / 2, surfaceY, '#7b849b', 6, 110, 220);
     }
@@ -348,9 +329,6 @@ function update(dt) {
   updateWorldEntities(dt);
 }
 
-// =====================================================
-// 5. ОБНОВЛЕНИЕ МИРА, ОТРУБЛЕННЫХ ЧАСТЕЙ ТЕЛ И ВЫБИТОГО ОРУЖИЯ
-// =====================================================
 function updateWorldEntities(dt) {
   const pxCenter = player.x + player.w / 2;
   const pyCenter = player.y + player.h / 2;
@@ -359,8 +337,11 @@ function updateWorldEntities(dt) {
     player.trail[i].life -= dt;
     if (player.trail[i].life <= 0) player.trail.splice(i, 1);
   }
-  if (player.dashTimer > 0 && (!player.trail.length || player.trail.at(-1).life <= .085)) {
-    player.trail.push({ x: pxCenter, y: player.y + player.h, angle: player.flipAngle, facing: player.facing, life: .12 });
+  if (player.dashTimer > 0 && Math.abs(player.vx)>450 &&
+      (!player.trail.length || player.trail.at(-1).life <= .064)) {
+    const t = 1-player.dashTimer/player.dashDuration;
+    const height = player.airDash ? 38 : 15+25*Math.cos(t*Math.PI)**2;
+    player.trail.push({x:pxCenter,y:player.y+player.h-height,facing:player.facing,life:.09});
   }
 
   updateProps(dt, pxCenter, pyCenter);

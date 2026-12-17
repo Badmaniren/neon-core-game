@@ -195,6 +195,13 @@ class AudioEngine {
       this.tone(t, 161, 65, .29, .12, 'triangle');
     });
   }
+  brake() {
+    this.play('brake', .11, t => {
+      this.air(t, 1770, 330, .205, .22, .013);
+      this.air(t+.055, 2100, 640, .118, .10);
+      this.tone(t, 134, 58, .13, .145, 'triangle');
+    });
+  }
   warning(boss) {
     this.play('warning', .13, t => {
       this.ring(t, boss ? 293 : 587, .073, .54);

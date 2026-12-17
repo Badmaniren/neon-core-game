@@ -11,7 +11,8 @@ const Actors = (() => {
 
   function frame(set, action, phase) {
     const frames = ATLAS[set][action];
-    return frames[min(frames.length - 1, floor(max(0, phase) * frames.length))];
+    const t = min(1,max(0,phase));
+    return frames[ONE_SHOTS.has(action) ? round(t*(frames.length-1)) : min(frames.length-1,floor(t*frames.length))];
   }
 
   function paint(rect, tint) {
@@ -40,6 +41,22 @@ const Actors = (() => {
     ctx.beginPath();
     ctx.ellipse(round(x), round(y), b.w * .7 * strength, 3 * strength, 0, 0, tau);
     ctx.fill();
+  }
+
+  // Limit broad weapon arcs and trailing cloth to the visible side of
+  // solid stone. Leave a pixel of overlap at the point of contact.
+  function clipWalls(x, feet) {
+    let active = false;
+    for (const p of WORLD.platforms) {
+      if (p.type !== 'wall' || p.x-x > 168 || p.x+p.w-x < -168 || p.y >= feet) continue;
+      if (!active) {
+        ctx.beginPath();
+        ctx.rect(x-196,feet-216,392,260);
+        active = true;
+      }
+      ctx.rect(p.x+1,p.y+1,p.w-2,p.h-1);
+    }
+    if (active) ctx.clip('evenodd');
   }
 
   function slash(rect, color, reach, turn, fade) {
@@ -78,7 +95,7 @@ const Actors = (() => {
   function playerPose(p) {
     const time = simulationTime;
     if (p.ledgeGrab) return ['hang', wrap(time)];
-    if (p.dashTimer > 0) return ['roll',p.flipAngle/tau];
+    if (p.dashTimer > 0) return [p.airDash ? 'airDash' : 'roll',1-(p.dashTimer-Physics.STEP)/p.dashDuration];
     if (p.knockdown) return ['knockdown',1-p.knockdownTimer/.65];
     if (p.invuln > .57) return ['wounded',0];
     if (p.downSmash) return ['plunge',wrap(time*4)];
@@ -90,7 +107,13 @@ const Actors = (() => {
       if (p.wallDir && p.wallDir === Math.sign(input.x) && p.vy > 0 && p.grabCooldown <= 0) return ['wall',wrap(time*2)];
       return [p.vy < 0 ? 'rise' : 'fall', wrap(time*2)];
     }
-    if (p.skidTimer > 0) return ['skid',wrap(time*2)];
+    if (p.wallDir === p.facing) return ['brace',1-p.wallImpact/Motion.brace];
+    if (p.rollBrake > 0) {
+      const loaded = Motion.plant-p.rollBrake;
+      return p.rollRunOut ? ['strideOut', loaded/Motion.strideOut] : ['plant',loaded/Motion.plant];
+    }
+    if (p.skidTimer > 0) return ['skid',1-p.skidTimer/Motion.skid];
+    if (p.landing > 0) return ['land',1-p.landing/p.landDuration];
     if (Math.abs(p.vx) > 18) return ['run', wrap(p.stepPhase/tau)];
     return ['idle',wrap(time*.82)];
   }
@@ -101,25 +124,28 @@ const Actors = (() => {
     const x = p.x + p.w / 2, feet = p.y + p.h;
     shadow(p);
     ctx.save();
-    if (action === 'roll') {
-      for (const echo of p.trail) {
-        ctx.save();
-        ctx.globalAlpha = echo.life * 2;
-        ctx.translate(round(echo.x),round(echo.y));
-        ctx.scale(echo.facing,1);
-        paint(frame(p.weaponType,'roll',echo.angle/tau),'#fdac5e');
-        ctx.restore();
-      }
+    clipWalls(x,feet);
+    // A narrow ember trail leaves the silhouette and hand contacts clear.
+    for (const echo of p.trail) {
+      const alpha = echo.life/.09;
+      const left = round(echo.x-echo.facing*12);
+      const y = round(echo.y);
+      ctx.globalAlpha = alpha*.7;
+      ctx.fillStyle = '#d03541';
+      ctx.fillRect(left,y,-echo.facing*round(40*alpha),2);
+      ctx.fillStyle = '#ffc36b';
+      ctx.fillRect(left-echo.facing*15,y-3,-echo.facing*round(24*alpha),1);
     }
+    ctx.globalAlpha = 1;
     ctx.translate(round(x),round(feet));
     ctx.scale(p.facing,1);
-    if (action === 'roll' || action === 'flip') {
+    if (action === 'roll' || action === 'flip' || action === 'airDash') {
       paint(rect);
     } else {
-      if (!p.knockdown && Math.abs(p.squashY-1) > .03) {
+      if (!p.knockdown && action !== 'land' && action !== 'brace' && Math.abs(p.squashY-1) > .03) {
         ctx.scale(1, 1 + (p.squashY - 1) * .43);
       }
-      if (p.invuln > 0 && p.invuln < .57 && sin(simulationTime*42) > 0) ctx.globalAlpha = .65;
+      if (!p.rollBrake && p.invuln > 0 && p.invuln < .57 && sin(simulationTime*42) > 0) ctx.globalAlpha = .65;
       paint(rect,p.invuln > .62 ? '#ffc7afaa' : '');
       if (action.startsWith('swing') && phase > .30 && phase < .68) {
         const turn = p.comboStep === 2 ? -1 : 1;
@@ -158,6 +184,7 @@ const Actors = (() => {
     const scale = ENEMY_STYLE[e.type].scale;
     shadow(e);
     ctx.save();
+    if (!ghost) clipWalls(x,feet);
     ctx.translate(x,feet);
     if (boss) {
       ctx.strokeStyle = '#ffa33a88';

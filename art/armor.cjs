@@ -42,9 +42,9 @@ function segment(s, a, b, width, metal, trim, shade, distal) {
   }
 }
 
-function boot(s, ankle, m, shade) {
+function boot(s, ankle, m, shade, angle = 0) {
   const [x,y]=ankle, hi=shade ? 2 : 4;
-  const g=pen(s,x,y);
+  const g=pen(s,x,y,angle);
   g.poly(ink,-4,-6,3,-6,4,-4,9,-2,10,1,-4,1);
   g.poly(m[hi-1],-3,-5,2,-5,4,-3,8,-2,8,-1,-3,-1);
   g.line(m[hi],3,-3,7,-2);
@@ -57,6 +57,9 @@ function leg(s, hip, foot, f, far, kind) {
   const {plate,accent}=f;
   const heavy=kind==='warden'||kind==='boss', lean=kind==='stalker';
   const size=heavy?11:lean?6:8;
+  // In a deep crouch the rear knee is a third support. A two-link
+  // solution alone would let the knee pad sink through the floor.
+  if (foot[1] >= -2) knee[1]=Math.min(-Math.ceil(size/2)-1,knee[1]);
   segment(s,hip,knee,size+1,plate,accent,true,false);
   segment(s,knee,ankle,size,plate,accent,far,true);
   boot(s,foot,plate,far);
@@ -81,10 +84,10 @@ function arm(s,shoulder,hand,f,far,kind) {
   s.dot(hand[0]+2,hand[1],accent[3]);
 }
 
-function shoulderPlate(s,x,y,f,kind) {
+function shoulderPlate(s,x,y,f,kind,angle = 0) {
   const {plate:m,accent:a}=f;
   const heavy=kind==='warden'||kind==='boss';
-  const g=pen(s,x,y,0,heavy?1.24:1);
+  const g=pen(s,x,y,angle,heavy?1.24:1);
   if (heavy) {
     g.poly(a[2], -9,0,-14,-12,-4,-4,-4,-14,3,-5,3,0);
     g.path(a[4],-13,-11,-5,-4,-4,-13,2,-4);
@@ -106,7 +109,7 @@ function shoulderPlate(s,x,y,f,kind) {
 
 function torso(s,q,f,kind) {
   const {plate:m,accent:a,cloth:c}=f;
-  const g=pen(s,q.x,q.y,atan2(q.lean,18),kind==='warden'||kind==='boss'?1.14:1);
+  const g=pen(s,q.x,q.y,q.rotation ?? atan2(q.lean,18),kind==='warden'||kind==='boss'?1.14:1);
   g.poly(ink,-9,-19,5,-22,12,-16,8,-2,9,6,-8,6,-11,-9);
   g.poly(m[1],-8,-17,4,-20,10,-16,6,-2,-7,2);
   if(kind==='stalker') {
@@ -129,9 +132,11 @@ function torso(s,q,f,kind) {
     g.line(a[4],-5,-16,5,-1);
     g.line(ink,-7,-13,2,-1);
   }
-  g.poly(c[1],-7,0,4,2,4,15,1,12,-2,17,-6,9);
-  g.poly(c[3],0,1,7,1,9,12,6,10,5,15,2,12);
-  g.line(a[3],5,3,7,10);
+  if (!q.tucked) {
+    g.poly(c[1],-7,0,4,2,4,15,1,12,-2,17,-6,9);
+    g.poly(c[3],0,1,7,1,9,12,6,10,5,15,2,12);
+    g.line(a[3],5,3,7,10);
+  }
   g.poly(m[2],-9,0,-2,1,-4,9,-8,8,-12,9);
   g.line(m[4],-9,4,-4,5);
   g.poly(ink,-10,-3,7,-1,8,3,-9,2);
@@ -142,4 +147,5 @@ function torso(s,q,f,kind) {
   g.dot(a[4],-5,0);
 }
 
-module.exports={ink,steel,bronze,bone,coal,blue,red,ivory,families,leg,arm,shoulderPlate,torso};
+module.exports={ink,steel,bronze,bone,coal,blue,red,ivory,families,leg,arm,shoulderPlate,torso,
+  segment,boot};
