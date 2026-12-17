@@ -15,9 +15,9 @@ module.exports = function pilot({player: p, WORLD: world, document, attackReach}
     if (++reading < 12) return;
     reading = 0;
     const cards = Array.from(document.getElementById('cards-container').children);
-    const preference = ['cleaver', 'shock', 'vamp', 'hammer', 'daggers', 'poise'];
+    const preference = ['bell','cleaver','frost','shock','lantern','vamp','aegis','hammer','daggers','poise','spur','star'];
     const best = preference.find(id => cards.some(c => c.dataset.relic === id));
-    const index = cards.findIndex(c => c.dataset.relic === best);
+    const index = Math.max(0,cards.findIndex(c => c.dataset.relic === best));
     const code = 'Digit' + (index + 1);
     hold(code, true);
     hold(code, false);

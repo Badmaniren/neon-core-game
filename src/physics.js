@@ -83,13 +83,14 @@ const Physics = (() => {
     return true;
   }
 
-  function ledge(body, dir, platforms) {
+  function ledge(body, dir, platforms, released = null) {
     const reach = dir > 0 ? body.x + body.w : body.x;
     let nearest = 18;
     let result = null;
     for (const p of platforms) {
       if (p.type === 'floor' || Math.abs(body.y + 14 - p.y) >= 22) continue;
       const cornerX = dir > 0 ? p.x : p.x + p.w;
+      if (released && released.cornerX===cornerX && released.cornerY===p.y) continue;
       const gap = (cornerX - reach) * dir;
       if (gap < -2 || gap >= nearest) continue;
       const x = dir > 0 ? cornerX - body.w : cornerX;

@@ -190,6 +190,20 @@ test('a parry cannot turn into an automatic ledge catch', () => {
   assert.equal(p.ledgeGrab, null);
 });
 
+test('only the final recovery of a resolved swing can flow into a guard', () => {
+  const {player:p,input,update,Physics}=game();
+  input.atkPressed=true;
+  update(Physics.STEP);
+  input.parryPressed=true;
+  update(Physics.STEP);
+  assert.ok(!p.parryWindow && !p.atkHitChecked);
+  while (p.atkTimer>.075) update(Physics.STEP);
+  assert.ok(p.atkHitChecked && p.atkTimer>0);
+  input.parryPressed=true;
+  update(Physics.STEP);
+  assert.ok(p.parryWindow>.30 && !p.atkTimer && p.atkCd>0);
+});
+
 test('a diagonal stick run stays on a platform until down is deliberate', () => {
   const g = game();
   const zone = g.document.getElementById('stick-zone');

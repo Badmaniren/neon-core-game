@@ -202,6 +202,47 @@ class AudioEngine {
       this.tone(t, 134, 58, .13, .145, 'triangle');
     });
   }
+  ward() {
+    this.play('ward', .16, t => {
+      this.ring(t,587,.052,.64);
+      this.tone(t,176,352,.28,.09,'sine',.085);
+    });
+  }
+  bell(echo) {
+    this.play('bell', .12, t => {
+      this.ring(t,echo?392:196,echo?.115:.135,echo?1.1:.76);
+      this.tone(t,echo?395:198,echo?392:196,.94,.063);
+    });
+  }
+  chill() {
+    this.play('chill',.12, t => {
+      for (let i=0;i<3;i++) this.ring(t+i*.033,1175+i*366,.042,.35);
+    });
+  }
+  steam() {
+    this.play('steam',.14,t => {
+      this.air(t,880,4400,.48,.35,.027);
+      this.tone(t,181,65,.24,.14);
+    });
+  }
+  ignite() {
+    this.play('ignite',.11,t => {
+      this.air(t,460,1900,.26,.29,.032);
+      this.air(t+.05,1530,270,.32,.24);
+    });
+  }
+  wisp() {
+    this.play('wisp',.09,t => {
+      this.tone(t,1174,587,.34,.08);
+      this.ring(t+.07,880,.053,.37);
+    });
+  }
+  star() {
+    this.play('star',.18,t => {
+      this.air(t,1150,180,.57,.45);
+      for (const pitch of [294,440,587]) this.ring(t+.02,pitch,.062,.83);
+    });
+  }
   warning(boss) {
     this.play('warning', .13, t => {
       this.ring(t, boss ? 293 : 587, .073, .54);

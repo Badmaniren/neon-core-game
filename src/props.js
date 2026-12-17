@@ -122,9 +122,9 @@ function updateProps(dt, pxCenter, pyCenter) {
     } else stepLoose(orb, 6, 0.4, dt);
     if (attracted && dist < 26) {
       if (orb.type === 'hp') {
-        const heal = Math.min(player.maxHp - player.hp, orb.val);
-        player.hp += heal;
-        addFloatText(player.x, player.y - 14, heal ? `+${heal} здоровья` : 'Полное здоровье', '#68e09c', true);
+        const ward=player.ward;
+        const heal=RelicCombat.heal(orb.val);
+        if (!heal && ward===player.ward) addFloatText(player.x, player.y - 14, 'Полное здоровье', '#68e09c', true);
       } else {
         player.souls += orb.val;
         addFloatText(player.x, player.y - 14, `+${orb.val} пепла`, '#f2d899');

@@ -83,6 +83,15 @@ test('scenery atlas covers all terrain, fixtures and background layers', () => {
   for (const name of ['sky', 'sky-ember', 'sky-moon', 'hills', 'gallery', 'spires', 'city']) imageSize(name);
 });
 
+test('relic atlas contains space for all icons and seven twelve-frame animations', () => {
+  const size = imageSize('relics');
+  const icons = vm.runInNewContext(read('src/relics.js') + '\nRelics.pool.map(r => r.icon)', {window:{}});
+  assert.equal(icons.length, 12);
+  assert.equal(new Set(icons).size, 12);
+  assert.deepEqual(size, {width: 12*48, height: 8*48});
+  for (const index of icons) checkRect('relic icon', size, [48*index,0,48,48]);
+});
+
 test('all runtime scripts, stylesheets and images are local and packaged', () => {
   const html = read('index.html').toString();
   const files = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(match => match[1]).filter(file => !file.startsWith('#'));

@@ -1,4 +1,4 @@
-// Relics, shared world state and room generation.
+// Shared world state and room generation.
 // Cosmetic particles must never change the next drop, crit or room choice.
 let fxSeed = 701;
 function fxRandom() {
@@ -6,56 +6,6 @@ function fxRandom() {
   return fxSeed / 2147483647;
 }
 
-window.RELIC_POOL = [
-  {
-    id: 'daggers', name: 'Клинки Ворона',
-    desc: 'Кинжалы ускоряют удары и вызывают кровотечение. Шанс критического удара растёт на 15 п. п.',
-    available: p => p.weaponType !== 'daggers' || p.critChance < 1,
-    apply(p) {
-      p.weaponType = 'daggers';
-      p.atkSpeedMult = Math.max(0.56, p.atkSpeedMult * 0.62);
-      p.critChance = Math.min(1, p.critChance + 0.15);
-      p.swordColor = '#a8e6ff';
-    }
-  },
-  {
-    id: 'hammer', name: 'Молот Титана',
-    desc: 'Тяжёлые удары наносят на 50% больше урона, дробят кости и могут обезоружить врага.',
-    apply(p) {
-      p.weaponType = 'hammer';
-      p.dmg = Math.round(p.dmg * 1.5);
-      p.rangeBonus = Math.min(44, p.rangeBonus + 22);
-      p.atkSpeedMult = Math.min(1.35, p.atkSpeedMult * 1.18);
-      p.swordColor = '#ff9d2e';
-    }
-  },
-  {
-    id: 'cleaver', name: 'Клеймор палача',
-    desc: 'Длинный меч увеличивает урон на 30% и позволяет задеть несколько целей одним взмахом.',
-    apply(p) {
-      p.weaponType = 'greatsword';
-      p.dmg = Math.round(p.dmg * 1.3);
-      p.rangeBonus = Math.min(44, p.rangeBonus + 18);
-      p.swordColor = '#f5efe6';
-    }
-  },
-  {
-    id: 'shock', name: 'Грозовой пепел',
-    desc: 'Парирование и третий удар серии поражают ближайших врагов цепной молнией.',
-    available: p => !p.chainLightning,
-    apply(p) { p.chainLightning = true; p.swordColor = '#91dfed'; }
-  },
-  {
-    id: 'vamp', name: 'Кровавый клык',
-    desc: 'Каждый поверженный враг восстанавливает 8 единиц здоровья.',
-    apply(p) { p.vampOnKill += 8; p.swordColor = '#ff5065'; }
-  },
-  {
-    id: 'poise', name: 'Корни скалы',
-    desc: 'Максимум здоровья растёт на 35. Промах тяжёлым ударом больше не выводит из равновесия.',
-    apply(p) { p.noOverswing = true; p.maxHp += 35; p.hp += 35; }
-  }
-];
 
 window.WORLD = {
   FLOOR_Y: 435,
@@ -63,8 +13,12 @@ window.WORLD = {
   roomWidth: 2200,
   platforms: [],
   enemies: [],
-  corpses: [],        // Отрубленные половины тел, головы и конечности с физикой!
-  droppedWeapons: [], // Выбитое из рук врагов оружие, за которым они ползут!
+  corpses: [],
+  droppedWeapons: [],
+  wisps: [],
+  echoes: [],
+  fissures: [],
+  relicFx: [],
   particles: [],
   bloodStains: [],
   lightningBolts: [],
@@ -151,6 +105,10 @@ window.generateRoom = function(num, player, random = Math.random) {
   W.barrels = [];
   W.lootOrbs = [];
   W.shockwaves = [];
+  W.wisps = [];
+  W.echoes = [];
+  W.fissures = [];
+  W.relicFx = [];
 
   const isBossRoom = (num % 3 === 0);
   // Limit the cost and walk back to a missed enemy in late rooms.
@@ -278,11 +236,12 @@ function createEnemyObj(type, x, groundY, level, customHp = null) {
     atkDuration: 0.35,
     flashTimer: 0,
     stepPhase: fxRandom() * 6,
-    // АНАТОМИЧЕСКИЕ СОСТОЯНИЯ И РАНЫ ВРАГА:
-    wounds: [],        // Массив ран на теле [{ rx, ry, type: 'cut'|'gut'|'crush' }]
-    gutsSpilled: false,// Вспорот живот — свисают физические петли кишок!
-    legBroken: false,  // Перебита нога молотом -> ползёт по полу!
-    disarmed: false,   // Оружие выбито из рук -> пытается добежать/доползти до меча!
+    wounds: [],
+    gutsSpilled: false,
+    legBroken: false,
+    disarmed: false,
+    chilled: 0,
+    burning: null,
     bleedTimer: 0
   };
 }

@@ -32,22 +32,76 @@ async function checkLayouts(page) {
         const m = document.getElementById(id);
         if (m.scrollHeight > innerHeight + 1 || m.scrollWidth > innerWidth + 1) failures.push(id + ' overflow');
       };
-      player.relics = RELIC_POOL.map(rel => rel.name);
+      enterRoom(1);
+      for (const id of ['vamp','lantern','shock','frost','bell','spur','aegis','cleaver']) {
+        Relics.byId.get(id).apply(player);
+      }
       updateHUD();
       pauseGame(true);
       fits('pause-modal');
       pauseGame(false);
       openRelicModal();
-      // Stress the most verbose descriptions instead of relying on a random draw.
-      const longest = RELIC_POOL.slice().sort((a,b) => b.desc.length - a.desc.length);
-      for (let i=0; i<3; i++) cardsContainer.children[i].querySelector('p').textContent = longest[i].desc;
+      // Exercise two-line previews and a replacement that breaks an active link.
+      cardsContainer.innerHTML='';
+      ['daggers','star','hammer'].forEach((id,i) =>
+        cardsContainer.appendChild(hud.relicCard(Relics.byId.get(id), i)));
       fits('relic-modal');
-      cardsContainer.children[0].click();
+      for (const card of cardsContainer.children) {
+        const r=card.getBoundingClientRect();
+        if (card.scrollWidth>r.width+1 || r.top<0 || r.bottom>innerHeight ||
+            overlaps(box('altar-book'),r)) failures.push('bad card ' + card.dataset.relic);
+      }
+      document.getElementById('altar-book').click();
+      fits('book-modal');
+      const list=document.getElementById('book-content');
+      if (list.scrollWidth>list.clientWidth+1 || list.clientHeight<155) failures.push('book viewport');
+      if (list.querySelectorAll('.possible').length !== 3) failures.push('missing link previews');
+      RelicBook.close();
+      enterRoom(1);
       return failures;
     });
     assert.deepEqual(errors, [], width + '×' + height + ' ' + errors.join(', '));
   }
   console.log('OK  seven mobile/tablet layouts, button hit testing and dialog bounds');
+}
+
+async function checkBook(page, touch) {
+  await page.tap('#btn-pause');
+  await page.tap('#pause-book');
+  const list = page.locator('#book-content');
+  assert.equal(await list.locator('.item').count(), 12);
+  await page.tap('#book-links');
+  assert.equal(await list.locator('.pair').count(), 13);
+  const box=await list.boundingBox();
+  const at = dy => ({id: 4, x: box.x+box.width*.4, y: box.y+box.height*dy});
+  await touch('touchStart', at(.87));
+  for (const y of [.74, .58, .42, .23]) await touch('touchMove', at(y));
+  await touch('touchEnd');
+  await page.waitForFunction(() => document.getElementById('book-content').scrollTop > 40);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => paused && !RelicBook.shown && input.y===0), true);
+  await page.tap('#btn-resume');
+  await page.evaluate(() => {
+    enterRoom(1);
+    WORLD.enemies=[];
+    Relics.byId.get('bell').apply(player);
+    player.x=WORLD.shrine.x;
+  });
+  await page.tap('#btn-use');
+  const cards=page.locator('.relic-card');
+  const offer=await cards.allTextContents();
+  await page.tap('#altar-book');
+  assert.ok(await list.locator('.possible').count()>0);
+  await page.keyboard.press('1');
+  await page.evaluate(() => cardsContainer.children[0].click());
+  assert.equal(await page.evaluate(() => pausedForModal && RelicBook.shown && !WORLD.shrine.used), true);
+  await page.tap('#book-items');
+  await page.tap('#book-back');
+  assert.deepEqual(await cards.allTextContents(),offer);
+  await page.locator('.relic-card.linked').first().tap();
+  assert.ok(await page.evaluate(() => WORLD.shrine.used && player.relics.length===2 &&
+    Object.keys(player.links).length>0 && !document.getElementById('unlock').hidden));
+  console.log('OK  touch-scroll, book back, frozen altar offer and link activation');
 }
 
 async function checkSound(page) {
@@ -186,6 +240,7 @@ async function smoke() {
     });
     console.log('OK  boss room and all attack animations');
     await checkSound(page);
+    await checkBook(page, touch);
     await checkLayouts(page);
     await checkRecovery(page);
     assert.deepEqual(errors, []);

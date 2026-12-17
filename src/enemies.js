@@ -32,6 +32,7 @@ function enemyStrike(e, style, dx, dy, visible) {
     e.vx = -e.facing * 260;
     spawnParticles(player.x + player.w / 2 + player.facing * 14, player.y + 26, '#a2e2ef', 22, 340);
     addFloatText(e.x + e.w / 2, e.y - 16, 'Парирование', '#a2e2ef', true);
+    RelicCombat.parry(e);
     if (player.chainLightning) triggerChainLightning(e, Math.round(player.dmg * 0.85));
   } else {
     const heavy = e.type === 'warden' || e.type === 'boss' || player.offBalanceTimer > 0;
@@ -77,7 +78,7 @@ function followTarget(e, style, tx, feet, stop, dt) {
   }
   const dx = goal - cx;
   if (Math.abs(dx) > 1) e.facing = Math.sign(dx);
-  const speed = e.legBroken ? 46 : style.speed;
+  const speed = (e.legBroken ? 46 : style.speed) * (e.chilled>0 ? .5 : 1);
   const desired = Math.abs(dx) > (Math.abs(rise) > 60 ? 5 : stop) ? e.facing * speed : 0;
   e.vx = Physics.approach(e.vx, desired, speed * 9 * dt);
   return !flying && rise < -65 && Math.abs(dx) < 150;
@@ -137,7 +138,8 @@ function updateEnemy(e, dt, px, py) {
       e.facing = dx >= 0 ? 1 : -1;
       e.state = 'windup';
       sfx.warning(e.type === 'boss');
-      e.timer = e.atkDuration = style.windup;
+      // Snapshot the windup once. Thawing cannot shorten a visible cue.
+      e.timer = e.atkDuration = style.windup + (e.chilled>0 ? .18 : 0);
     }
   } else {
     e.vx *= Math.exp(-9 * dt);
@@ -181,6 +183,8 @@ function separateEnemies(dt) {
 function updateEnemies(dt, px, py) {
   for (let i = WORLD.enemies.length - 1; i >= 0; i--) {
     const e = WORLD.enemies[i];
+    if (e.hp <= 0) continue;
+    RelicCombat.condition(e,dt);
     if (e.hp <= 0) continue;
     tickWounds(e, dt);
     if (e.hp > 0) updateEnemy(e, dt, px, py);

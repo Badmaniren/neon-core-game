@@ -37,6 +37,9 @@ const newRun = () => ({
   swordColor: '#dce6ff',
   atkSpeedMult: 1.0,
   souls: 0,
+  ranks: {},
+  links: {},
+  weaponRelic: null,
   relics: []
 });
 
@@ -48,6 +51,7 @@ const newPlayerState = () => ({
   coyoteTimer: 0,
   wallDir: 0,
   ledgeGrab: null,
+  releasedGrip: null,
   grabCooldown: 0,
   climbing: false,
   variableJump: false,
@@ -66,6 +70,9 @@ const newPlayerState = () => ({
   atkCd: 0,
   atkCdMax: 0.3,
   downSmash: false,
+  plungeStart: 0,
+  igniteWindow: 0,
+  ward: 0,
   dashTimer: 0,
   dashDuration: Motion.drive,
   rollBrake: 0,
@@ -104,6 +111,10 @@ let paused = false;
 
 function pauseGame(value = !paused) {
   Controls.clear();
+  if (RelicBook.shown) {
+    if (value!==true) RelicBook.close();
+    return;
+  }
   if (pausedForModal || value === paused) return;
   paused = value;
   hud.dialog(paused);
@@ -118,18 +129,15 @@ function openRelicModal() {
   pausedForModal = true;
   hud.dialog(true);
   cardsContainer.innerHTML = '';
-  const pool = RELIC_POOL.filter(rel => !rel.available || rel.available(player));
-  const shuffled = [];
-  while (shuffled.length < 3 && pool.length) {
-    shuffled.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-  }
-  shuffled.forEach((rel, index) => {
+  Relics.offer(player).forEach((rel, index) => {
     const card = hud.relicCard(rel, index);
     card.onclick = () => {
-      if (!pausedForModal || WORLD.shrine.used || card.parentNode !== cardsContainer) return;
-      rel.apply(player);
-      sfx.chime([440, 587, 880]);
-      player.relics.push(rel.name);
+      if (RelicBook.shown || !pausedForModal || WORLD.shrine.used || card.parentNode !== cardsContainer) return;
+      const change = rel.apply(player);
+      if (!change) return;
+      sfx.chime(change.gained.length ? [440,587,880,1175,1760] : [440,587,880]);
+      RelicCombat.attune(rel);
+      hud.unlock(rel,change);
       WORLD.shrine.used = true;
       pausedForModal = false;
       interaction = null;
@@ -163,6 +171,7 @@ function update(dt) {
   if (player.parryCd > 0) player.parryCd -= dt;
   if (player.invuln > 0) player.invuln -= dt;
   if (player.offBalanceTimer > 0) player.offBalanceTimer -= dt;
+  player.igniteWindow = Math.max(0,player.igniteWindow-dt);
 
   player.squashY += (1.0 - player.squashY) * Math.min(1, dt * 16);
 
@@ -173,6 +182,7 @@ function update(dt) {
     player.y = player.ledgeGrab.y;
     player.isWallFlipping = false;
     if (input.y > 0.45 || input.dashPressed) {
+      player.releasedGrip = player.ledgeGrab;
       player.ledgeGrab = null;
       player.grabCooldown = 0.35;
     } else if (input.jumpBuffer > 0 || input.y < -0.4) {
@@ -181,6 +191,7 @@ function update(dt) {
       player.climbing = true;
       player.isWallFlipping = true;
       player.flipAngle = 0;
+      player.releasedGrip = player.ledgeGrab;
       player.ledgeGrab = null;
       player.grabCooldown = 0.35;
       sfx.jump();
@@ -273,10 +284,15 @@ function update(dt) {
   }
 
   const dir = Math.sign(input.x);
+  // A climb can outlast the grab timer. The same handhold stays released
+  // until feet touch a surface or the player genuinely moves away.
+  if (player.releasedGrip && (player.grounded || Math.abs(player.x-player.releasedGrip.x)>player.w)) {
+    player.releasedGrip = null;
+  }
   if (dir && input.y <= 0 && !player.grounded && player.vy > 0 && player.vx * dir >= 0 &&
       player.grabCooldown <= 0 && player.dashTimer <= 0 && !player.knockdown &&
       !player.downSmash && player.atkTimer <= 0 && player.offBalanceTimer <= 0 && player.parryWindow <= 0) {
-    const grab = Physics.ledge(player, dir, WORLD.platforms);
+    const grab = Physics.ledge(player, dir, WORLD.platforms, player.releasedGrip);
     if (grab) {
       player.ledgeGrab = grab;
       player.x = grab.x;
@@ -316,12 +332,7 @@ function update(dt) {
       cam.shake = 12;
       sfx.impact(true);
       spawnParticles(player.x + player.w / 2, surfaceY, '#e05364', 26, 350);
-      WORLD.enemies.forEach(e => {
-        if (Math.abs((e.x + e.w / 2) - (player.x + player.w / 2)) < 155 && Math.abs((e.y + e.h) - surfaceY) < 65 &&
-            hasLineOfSight(player.x + player.w / 2, player.y + 20, e.x + e.w / 2, e.y + 20)) {
-          applyAnatomyDamage(e, Math.round(player.dmg * 1.65), Math.sign(e.x - player.x) * 340, true, player.weaponType);
-        }
-      });
+      RelicCombat.plunge(surfaceY);
     }
     player.coyoteTimer = 0.13;
   }
@@ -346,6 +357,7 @@ function updateWorldEntities(dt) {
 
   updateProps(dt, pxCenter, pyCenter);
   if (pendingRoom !== null) return;
+  RelicCombat.tick(dt);
   updateEnemies(dt, pxCenter, pyCenter);
   if (pendingRoom !== null) return;
 
@@ -391,6 +403,7 @@ function cameraX() {
 }
 
 function enterRoom(number) {
+  RelicBook.close();
   const death = pendingRoom === 1 ? {room:WORLD.roomIndex, souls:player.souls} : null;
   if (death) sfx.chime([220, 165, 110]);
   else if (pendingRoom) sfx.chime(number%3 === 0 ? [147, 196, 220] : [293, 440, 587]);
@@ -418,8 +431,11 @@ function enterRoom(number) {
 
 Controls.install({
   active: () => Assets.ready && !paused && !pausedForModal && pendingRoom === null,
-  pause: pauseGame,
-  select: index => { if (pausedForModal) cardsContainer.children[index]?.click(); }
+  pause: value => {
+    if (RelicBook.shown && value === undefined) RelicBook.close();
+    else pauseGame(value);
+  },
+  select: index => { if (pausedForModal && !RelicBook.shown) cardsContainer.children[index]?.click(); }
 });
 enterRoom(1);
 // Bound catch-up after long stalls. All gameplay uses the same 120 Hz ticks,

@@ -49,6 +49,7 @@ const Motion = (() => {
 
   function plantFoot(p, wall = false) {
     p.dashTimer = 0;
+    if (!wall && !p.airDash) RelicCombat.rolled();
     p.recoveryRoll = p.airDash = false;
     p.grabCooldown = Math.max(p.grabCooldown, .10);
     p.rollBrake = wall ? 0 : plant;

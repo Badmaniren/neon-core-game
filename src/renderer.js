@@ -11,8 +11,10 @@ function render() {
   for (const b of WORLD.bloodStains) ctx.fillRect(Math.round(b.x),b.y-2,Math.round(b.w),3);
   for (const c of WORLD.corpses) if (Scene.onScreen(c.x)) Actors.debris(c);
   for (const w of WORLD.droppedWeapons) if (Scene.onScreen(w.x)) Scene.dropped(w);
+  RelicEffects.behindActors(t);
   for (const e of WORLD.enemies) if (e.hp > 0 && Scene.onScreen(e.x,135)) Actors.enemy(e);
   Actors.knight(player);
+  RelicEffects.foreground(t);
   drawEffects(t);
   ctx.restore();
 }

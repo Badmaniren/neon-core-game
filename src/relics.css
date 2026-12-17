@@ -1,0 +1,264 @@
+/* Keep the in-combat indicators away from the stick and action buttons. */
+#ward-fill {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: #8ff0ff;
+  transform: scaleX(0);
+  transform-origin: left;
+  box-shadow: 0 0 5px #25b4ff;
+}
+#ward-count {
+  position: absolute;
+  right: .78rem;
+  color: #abf6ff;
+  font: 700 .67rem/1rem system-ui, sans-serif;
+}
+#btn-atk.primed {
+  color: #fff3c6;
+  border-color: #ffe195;
+  box-shadow: 0 0 .78rem #ff791e, inset 0 0 1rem #ff9a39;
+}
+#unlock {
+  pointer-events: none;
+  width: min(94vw,35rem);
+  white-space: normal;
+  padding-inline: 2.5rem;
+}
+#unlock strong { color: #ffdb94; font-size: 1.06rem; }
+#unlock span { letter-spacing: .09em; font-size: .68rem; text-transform: uppercase; }
+
+.relic-art {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  image-rendering: pixelated;
+  background: url(relics.png) no-repeat;
+  background-size: 1200% auto;
+}
+#relics-list {
+  display: flex;
+  padding-left: .48rem;
+  gap: .12rem;
+}
+#relics-list span {
+  display: flex;
+  border-bottom: 1px solid var(--accent);
+  background: #130d1cc7;
+  padding: .05rem;
+  font-size: 1.15rem;
+}
+[data-relic] { --accent: #ffcc7c; }
+[data-relic=daggers], [data-relic=aegis] { --accent: #bde8fc; }
+[data-relic=vamp] { --accent: #ff94a4; }
+[data-relic=shock], [data-relic=lantern] { --accent: #87eee6; }
+[data-relic=poise] { --accent: #c6e783; }
+[data-relic=cleaver] { --accent: #ffe9bc; }
+[data-relic=frost] { --accent: #93d6ff; }
+[data-relic=spur] { --accent: #ffa56e; }
+[data-relic=star] { --accent: #e8c1ff; }
+
+#relic-modal { display: none; }
+.cards { width: min(44rem,93vw); display: flex; gap: 1rem; }
+.relic-card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-flow: column;
+  gap: .38rem;
+  align-items: center;
+  position: relative;
+  padding: 1rem 1rem 1.2rem;
+  color: var(--accent);
+  border: 1px solid #b88960;
+  box-shadow: inset 0 0 0 .2rem #16111d, inset 0 0 0 calc(.2rem + 1px) #f1bc782f, 0 .4rem 1.4rem #13091057;
+  background: radial-gradient(ellipse at top, #413042e0, #1a1626f5 66%, #110e19);
+}
+.relic-card::after {
+  content: '';
+  position: absolute;
+  width: .56rem;
+  height: .56rem;
+  left: calc(50% - .28rem);
+  bottom: -.3rem;
+  transform: rotate(45deg);
+  background: #241923;
+  box-shadow: inset 0 0 0 1px var(--amber);
+}
+.relic-card.linked {
+  border-color: #ffcf7b;
+  background: radial-gradient(ellipse at top,#5b3739e6,#241827f9 70%,#1d1420);
+}
+.linked::after { background: #ffd792; box-shadow: 0 0 .55rem #ff8c3b; }
+.relic-card .medal {
+  width: 4.4rem;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  margin: .4rem 0;
+  font-size: 3.8rem;
+  background: #15101e;
+  border: 1px solid;
+  border-radius: 50%;
+  box-shadow: inset 0 0 .6rem #0c071c;
+}
+.medal::before {
+  content: '';
+  position: absolute;
+  inset: 9%;
+  transform: rotate(45deg);
+  border: 1px solid;
+  opacity: .4;
+}
+.medal i { z-index: 1; filter: drop-shadow(0 0 .34rem #e7925450); }
+.relic-card strong { font: 600 1.08rem/1.18 Georgia, serif; }
+.relic-card .rarity { font-size: .65rem; letter-spacing: .15em; color: #d9b792; text-transform: uppercase; }
+.relic-card p { font-size: .84rem; color: #eee4d8; line-height: 1.37; text-wrap: balance; }
+.relic-card kbd { position: absolute; top: .65rem; left: .65rem; }
+.relic-card:focus-visible, .relic-card:active { border-color: var(--accent); filter: brightness(1.16); }
+.preview {
+  margin-top: auto;
+  padding-top: .35rem;
+  width: 100%;
+  border-top: 1px solid #a96d5e70;
+  color: #ffce80;
+  font-weight: 650;
+  font-size: .78rem;
+}
+.preview span { display: block; color: #f8989a; }
+
+.book-open, .book-nav button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .46rem;
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--gold);
+  font-weight: 600;
+  font-size: .88rem;
+}
+.book-open {
+  z-index: 1;
+  position: absolute;
+  right: max(1rem,env(safe-area-inset-right),var(--safe-area-inset-right,0px));
+  top: max(.5rem,env(safe-area-inset-top),var(--safe-area-inset-top,0px));
+  padding-inline: .8rem;
+  border-bottom: 1px solid #db9a555c;
+}
+.book-open svg { font-size: 1.55rem; }
+#pause-modal[inert], #relic-modal[inert] { visibility: hidden; }
+#book-modal {
+  z-index: 3;
+  background: radial-gradient(ellipse at top,#2e1a2af9,#100d1afa 80%);
+  gap: .55rem;
+  justify-content: start;
+  overflow: hidden;
+  text-align: left;
+}
+.book-nav, #book-content { width: min(49rem,100%); }
+.book-nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  padding-bottom: .35rem;
+  border-bottom: 1px solid #bc815e70;
+  align-items: center;
+}
+#book-back { justify-self: start; font-size: 1.9rem; line-height: 1; }
+#book-back span { font-size: .88rem; }
+#book-count { justify-self: end; font: bold .9rem Georgia,serif; color: #ffdea6; }
+.book-pages { display: flex; }
+.book-pages button { color: #d0b8ac; padding-inline: 1.45rem; }
+.book-pages [aria-pressed=true] {
+  background: linear-gradient(transparent,#61303b94);
+  box-shadow: inset 0 -2px #ffca7c;
+  color: #ffdc9f;
+}
+#book-content {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-color: #9c694d #170e1a;
+  scrollbar-width: thin;
+  padding: 0 .55rem 1rem;
+}
+#book-content h2 {
+  font: 500 1.28rem Georgia, serif;
+  color: #f8d9a9;
+  padding: .7rem 0 .54rem;
+}
+.book-note { padding-top: .38rem; font-size: .85rem; line-height: 1.35; color: #dfc6ae; }
+.book-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .53rem 1rem; }
+.book-grid article {
+  display: flex;
+  align-items: center;
+  gap: .58rem;
+  background: #2a1e31b3;
+  border-left: 2px solid #705260;
+  padding: .8rem .73rem;
+}
+.book-grid .owned { background: #203132ac; border-color: #82ead3; }
+.book-grid .possible { background: #47272a91; border-color: #f6bd71; }
+.book-grid p { color:#e3d8d9; line-height:1.4; font-size:.81rem; }
+.book-grid small { display:block; margin:.08rem 0 .33rem; color:#ddb891; font-size:.76rem; }
+.book-grid strong { font: bold 1rem Georgia,serif; color:var(--ivory); }
+.book-pair { display:flex; flex:none; }
+.book-icon { font-size: 2.85rem; line-height: 0; flex: none; }
+.book-pair .book-icon { font-size: 2.3rem; }
+.book-icon.absent { opacity: .55; filter: grayscale(.45); }
+
+@media (max-width: 610px) {
+  .cards { gap: .6rem; }
+  .relic-card { padding-inline: .65rem; }
+  .book-grid { grid-template-columns: 1fr; }
+  .book-grid p { font-size:.91rem; }
+  .book-grid strong { font-size:1.09rem; }
+  .book-grid small { font-size:.82rem; }
+}
+@media (max-height: 355px) and (orientation: landscape) {
+  #relic-modal { gap: .47rem; }
+  #relic-modal h1 { font-size: 1.65rem; }
+  .relic-card { padding-block: .68rem .88rem; gap: .29rem; }
+  .relic-card .medal { width: 3.72rem; font-size: 3.25rem; }
+  .relic-card p { line-height: 1.25; }
+}
+@media (max-width: 500px) and (orientation: portrait) {
+  #relics-list { padding-left:0; }
+  #relics-list span { font-size: .94rem; }
+  .cards { flex-direction: column; gap: .86rem; }
+  .relic-card {
+    display: grid;
+    grid-template-columns: auto minmax(0,1fr);
+    padding: .93rem;
+    text-align: left;
+    gap: .33rem .93rem;
+  }
+  .relic-card .medal { grid-row: 1 / span 3; }
+  .relic-card .rarity, .relic-card strong, .relic-card p, .relic-card .preview { grid-column: 2; }
+  .relic-card p { font-size:.96rem; }
+  .book-open { right: .4rem; padding-inline: .47rem; }
+  .book-open span, #book-back span { display:none; }
+  .book-pages button { padding-inline:.82rem; }
+  #book-modal { padding-inline:.74rem; }
+  #book-content { padding-inline: .12rem; }
+  #unlock { top: 19%; padding-inline:1rem; }
+}
+@media (max-width: 370px) and (orientation: portrait) {
+  .relic-card { padding: .78rem; gap:.25rem .7rem; }
+  .relic-card .medal { width: 3.45rem; font-size: 2.97rem; }
+  .relic-card p { line-height: 1.29; font-size:.9rem; }
+  .book-pair .book-icon { font-size: 1.85rem; }
+  .book-grid article { padding: .72rem .44rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .medal i { animation: hover-relic 2.5s ease-in-out infinite; }
+  .relic-card:nth-child(2) .medal i { animation-delay: -.63s; }
+  .relic-card:nth-child(3) .medal i { animation-delay: -1.35s; }
+  @keyframes hover-relic {
+    0%,100% { transform: translateY(2px); }
+    50% { transform: translateY(-2px); }
+  }
+}

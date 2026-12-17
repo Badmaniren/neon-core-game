@@ -64,7 +64,7 @@ function game(random = 0) {
   vm.runInContext(`
     sfx = new Proxy({}, { get: () => () => {} });
     window.render = () => {};
-    Object.assign(window, { player, input, cam, Physics });
+    Object.assign(window, { player, input, cam, Physics, Relics, RelicCombat });
   `, ctx);
   ctx.WORLD.enemies = [];
   return ctx;

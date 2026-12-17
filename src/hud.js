@@ -20,16 +20,20 @@ const hud = (() => {
     const value = Math.round(Math.min(1, Math.max(0, amount)) * 1000) / 1000;
     if (changed(id, value)) byId(id).style.transform = 'scale' + axis + '(' + value + ')';
   };
-  function relicIcon(rel) {
-    const name = rel.id === 'cleaver' ? 'sword' : rel.id;
-    return '<svg aria-hidden="true"><use href="#i-' + name + '"/></svg>';
-  }
   function relicCard(rel, index) {
     const card = document.createElement('button');
     card.className = 'relic-card';
     card.dataset.relic = rel.id;
-    card.innerHTML = '<kbd>' + (index + 1) + '</kbd><span class="medal">' + relicIcon(rel)
-      + '</span><strong>' + rel.name + '</strong><p>' + rel.desc + '</p>';
+    const {gained,lost} = Relics.preview(player,rel);
+    const count=player.ranks[rel.id] || 0;
+    const label=(rel.weapon ? (player.weaponRelic && player.weaponRelic!==rel.id?'Смена оружия':'Оружие') : 'Реликвия')
+      +(count?' ×'+(count+1):'');
+    const delta = (list,sign) => list.length ? sign+list[0].name+(list.length>1?' и ещё '+(list.length-1):'') : '';
+    card.classList.toggle('linked',gained.length>0);
+    card.innerHTML = '<kbd>'+(index+1)+'</kbd><span class="medal">'+relicIcon(rel)
+      +'</span><span class="rarity">'+label+'</span><strong>'+rel.name+'</strong><p>'+rel.desc+'</p>'
+      +(gained.length||lost.length ? '<span class="preview">'+delta(gained,'+ ')
+        +'<span>'+delta(lost,'− ')+'</span></span>' : '');
     return card;
   }
   function inventory(relics) {
@@ -40,9 +44,10 @@ const hud = (() => {
       const label = name + (count > 1 ? ' ×' + count : '');
       names.push(label);
       const rel = icons.get(name);
-      if (rel) {
-        symbols.push('<span data-relic="' + rel.id + '" title="' + label + '">' + relicIcon(rel)
-          + (count > 1 ? '<b>' + count + '</b>' : '') + '</span>');
+      if (rel && (!rel.weapon || player.weaponRelic===rel.id)) {
+        const markup='<span data-relic="'+rel.id+'" title="'+label+'">'+relicIcon(rel)+'</span>';
+        if (rel.weapon) symbols.unshift(markup);
+        else symbols.push(markup);
       }
     }
     byId('relics-list').innerHTML = symbols.join('');
@@ -50,7 +55,20 @@ const hud = (() => {
   }
 
   let defeatUntil = 0;
+  let unlockUntil = 0;
+  function unlock(rel,change) {
+    const notice=byId('unlock');
+    notice.hidden=false;
+    notice.style.opacity=1;
+    unlockUntil=simulationTime+2.2;
+    const gain=change.gained.length;
+    const names=change.gained.map(l=>l.name);
+    text('unlock-title',gain ? names.slice(0,2).join(' · ')+(gain>2?' +'+(gain-2):'') : rel.name);
+    text('unlock-detail',gain ? (gain===1?'Новая связка':'Новые связки') : rel.weapon?'Оружие в руках':'Реликвия получена');
+  }
   function roomStart(summary) {
+    unlockUntil=0;
+    byId('unlock').hidden=true;
     const notice = byId('defeat');
     notice.hidden = !summary;
     defeatUntil = 0;
@@ -61,6 +79,13 @@ const hud = (() => {
     }
   }
   function update() {
+    if (unlockUntil) {
+      const seconds=unlockUntil-simulationTime;
+      if (seconds<=0) {
+        unlockUntil=0;
+        byId('unlock').hidden=true;
+      } else if (seconds<.4) byId('unlock').style.opacity=seconds*2.5;
+    }
     if (defeatUntil) {
       const seconds = defeatUntil - simulationTime;
       if (seconds <= 0) {
@@ -80,6 +105,12 @@ const hud = (() => {
     }
     scale('hp-Fill', health);
     scale('hp-Lag', health);
+    scale('ward-fill',player.ward/RelicCombat.wardLimit(player));
+    if (changed('ward',player.ward)) {
+      byId('ward-count').hidden=!player.ward;
+      text('ward-count','+'+player.ward);
+    }
+    if (changed('ignite',player.igniteWindow>0)) byId('btn-atk').classList.toggle('primed',player.igniteWindow>0);
     text('hp-txt', Math.max(0, Math.ceil(player.hp)) + ' / ' + player.maxHp);
     text('atk-txt', player.dmg);
     text('souls-txt', player.souls);
@@ -129,7 +160,7 @@ const hud = (() => {
   function dialog(open) {
     byId('hud').inert = open;
   }
-  return { update, dialog, relicCard, roomStart };
+  return { update, dialog, relicCard, roomStart, unlock };
 })();
 
 function updateHUD() { hud.update(); }

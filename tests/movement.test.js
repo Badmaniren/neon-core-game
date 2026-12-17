@@ -155,3 +155,32 @@ test('gravity acts immediately after rolling off a ledge and resumes during an a
   air.steps(19);
   assert.ok(air.player.vy>80 && air.player.airDash);
 });
+
+test('steering back over a released grip cannot loop the same climb after its timer elapses', () => {
+  for (const dir of [-1,1]) {
+    const g=course(),{player:p,WORLD:w,input}=g;
+    const wall={type:'wall',x:700,y:285,w:48,h:150};
+    w.platforms.push(wall);
+    const x=dir>0 ? wall.x-p.w : wall.x+wall.w;
+    Object.assign(p,{x,y:wall.y-15,grounded:false,vy:50});
+    input.x=dir;
+    g.steps(1);
+    assert.ok(p.ledgeGrab);
+    input.x=-dir;
+    input.jumpBuffer=.16;
+    g.steps(45);
+    input.x=dir;
+    assert.ok(p.releasedGrip && p.grabCooldown<=0);
+    for (let n=0;n<210 && !p.grounded;n++) {
+      g.steps(1);
+      assert.equal(p.ledgeGrab,null,'must fall past the same handhold');
+    }
+    assert.ok(p.grounded);
+    assert.equal(p.releasedGrip,null);
+    assert.equal(p.y+p.h,w.FLOOR_Y);
+    input.jumpHeld=true;
+    input.jumpBuffer=.16;
+    for (let n=0;n<80 && !p.ledgeGrab;n++) g.steps(1);
+    assert.equal(p.ledgeGrab?.dir,dir,'a fresh jump can catch it again');
+  }
+});

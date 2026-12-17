@@ -147,9 +147,10 @@ const Actors = (() => {
       }
       if (!p.rollBrake && p.invuln > 0 && p.invuln < .57 && sin(simulationTime*42) > 0) ctx.globalAlpha = .65;
       paint(rect,p.invuln > .62 ? '#ffc7afaa' : '');
+      if (p.igniteWindow>0 && action.startsWith('swing')) RelicEffects.blade(rect,simulationTime);
       if (action.startsWith('swing') && phase > .30 && phase < .68) {
         const turn = p.comboStep === 2 ? -1 : 1;
-        slash(rect,p.swordColor,attackReach(p),turn,min(1,(.68-phase)*4,(phase-.30)*10));
+        slash(rect,p.igniteWindow>0?'#ff8935':p.swordColor,attackReach(p),turn,min(1,(.68-phase)*4,(phase-.30)*10));
       }
       if (action === 'parry') {
         ctx.strokeStyle = '#cef5fa';
