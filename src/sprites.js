@@ -5,6 +5,7 @@ const Actors = (() => {
   const flash = document.createElement('canvas');
   flash.width = flash.height = 192;
   const mask = flash.getContext('2d');
+  mask.imageSmoothingEnabled = false;
   const tau = Math.PI * 2;
   const { sin, cos, floor, round, min, max } = Math;
   const wrap = t => t - floor(t);
@@ -15,16 +16,29 @@ const Actors = (() => {
     return frames[ONE_SHOTS.has(action) ? round(t*(frames.length-1)) : min(frames.length-1,floor(t*frames.length))];
   }
 
-  function paint(rect, tint) {
+  function silhouette(rect, tint) {
+    const [x,y,w,h] = rect;
+    mask.clearRect(0,0,w,h);
+    mask.drawImage(sheet,x,y,w,h,0,0,w,h);
+    mask.globalCompositeOperation = 'source-in';
+    mask.fillStyle = tint;
+    mask.fillRect(0,0,w,h);
+    mask.globalCompositeOperation = 'source-over';
+  }
+
+  function paint(rect, tint, evading = false) {
     const [x,y,w,h,ox,oy] = rect;
+    if (evading) {
+      // One-pixel rim is visible during the dodge only. No strobe or
+      // full-body flash, including when the roll ends against a wall.
+      silhouette(rect,'#a1edffdc');
+      ctx.drawImage(flash,0,0,w,h,-ox-1,-oy,w,h);
+      ctx.drawImage(flash,0,0,w,h,-ox+1,-oy,w,h);
+      ctx.drawImage(flash,0,0,w,h,-ox,-oy-1,w,h);
+    }
     ctx.drawImage(sheet, x,y,w,h, -ox,-oy,w,h);
     if (tint) {
-      mask.clearRect(0,0,w,h);
-      mask.drawImage(sheet,x,y,w,h,0,0,w,h);
-      mask.globalCompositeOperation = 'source-in';
-      mask.fillStyle = tint;
-      mask.fillRect(0,0,w,h);
-      mask.globalCompositeOperation = 'source-over';
+      silhouette(rect,tint);
       ctx.drawImage(flash,0,0,w,h,-ox,-oy,w,h);
     }
   }
@@ -140,13 +154,13 @@ const Actors = (() => {
     ctx.translate(round(x),round(feet));
     ctx.scale(p.facing,1);
     if (action === 'roll' || action === 'flip' || action === 'airDash') {
-      paint(rect);
+      paint(rect, '',p.dodgeWindow>0);
     } else {
       if (!p.knockdown && action !== 'land' && action !== 'brace' && Math.abs(p.squashY-1) > .03) {
         ctx.scale(1, 1 + (p.squashY - 1) * .43);
       }
-      if (!p.rollBrake && p.invuln > 0 && p.invuln < .57 && sin(simulationTime*42) > 0) ctx.globalAlpha = .65;
-      paint(rect,p.invuln > .62 ? '#ffc7afaa' : '');
+      if (!p.dodgeWindow && p.invuln > 0 && p.invuln < .57 && sin(simulationTime*42) > 0) ctx.globalAlpha = .65;
+      paint(rect,p.invuln > .62 ? '#ffc7afaa' : '',p.dodgeWindow>0);
       if (p.igniteWindow>0 && action.startsWith('swing')) RelicEffects.blade(rect,simulationTime);
       if (action.startsWith('swing') && phase > .30 && phase < .68) {
         const turn = p.comboStep === 2 ? -1 : 1;

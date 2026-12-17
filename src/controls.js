@@ -1,7 +1,7 @@
 // Several input sources may hold the same action. Only release the one
 // that actually ended (e.g. two fingers swapping places on Jump).
 const input = {
-  x: 0, y: 0, jumpHeld: false, jumpBuffer: 0, attackBuffer: 0,
+  x: 0, y: 0, jumpHeld: false, jumpBuffer: 0, attackBuffer: 0, dashBuffer: 0, parryBuffer: 0,
   atkPressed: false, dashPressed: false, parryPressed: false, usePressed: false
 };
 
@@ -52,12 +52,16 @@ const Controls = (() => {
     }
   }
 
+  function clearActions() {
+    input.jumpBuffer = input.attackBuffer = input.dashBuffer = input.parryBuffer = 0;
+    input.atkPressed = input.dashPressed = input.parryPressed = input.usePressed = false;
+  }
+
   function clear() {
     pressed.clear();
     if (stickId !== null) release(stickId);
     else refresh();
-    input.jumpBuffer = input.attackBuffer = 0;
-    input.atkPressed = input.dashPressed = input.parryPressed = input.usePressed = false;
+    clearActions();
   }
 
   function moveStick(e) {
@@ -112,5 +116,5 @@ const Controls = (() => {
     document.getElementById('btn-pause').addEventListener('click', () => pause(true));
     document.getElementById('btn-resume').addEventListener('click', () => pause(false));
   }
-  return { clear, install };
+  return { clear, clearActions, install };
 })();

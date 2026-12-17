@@ -142,6 +142,7 @@ const hud = (() => {
     if (changed('hang', !!player.ledgeGrab)) byId('btn-jmp').classList.toggle('cue', !!player.ledgeGrab);
     scale('cd-atk', player.atkCd / player.atkCdMax, 'Y');
     scale('cd-dash', player.dashCd / player.dashCdMax, 'Y');
+    if (changed('evading',player.dodgeWindow>0)) byId('btn-dash').classList.toggle('evading',player.dodgeWindow>0);
     scale('cd-parry', player.parryCd / player.parryCdMax, 'Y');
 
     // Fade only the controls nearest an actor. Their hit areas never move.

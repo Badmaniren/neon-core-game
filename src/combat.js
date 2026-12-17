@@ -5,7 +5,7 @@ function interruptAction() {
   player.rollBrake = player.skidTimer = player.landing = player.offBalanceTimer = player.flipAngle = 0;
   player.downSmash = player.isWallFlipping = player.climbing = player.variableJump = false;
   player.plungeStart = 0;
-  input.attackBuffer = 0;
+  input.attackBuffer = input.dashBuffer = input.parryBuffer = 0;
 }
 
 function startRoll() {
@@ -43,8 +43,16 @@ function updateActions(dt) {
     }
   }
 
-  if (input.dashPressed && player.dashCd <= 0 && player.dashTimer <= 0) startRoll();
+  // Absorb the last two frames at 30 Hz. A newer action replaces a pending
+  // defensive tap. Never turn a held key into repeated rolls or blocks.
+  const grace = .07;
+  input.dashBuffer = input.dashPressed ? grace : input.parryPressed || input.atkPressed ?
+    0 : Math.max(0,input.dashBuffer-dt);
+  input.parryBuffer = input.parryPressed ? grace : input.dashPressed || input.atkPressed ?
+    0 : Math.max(0,input.parryBuffer-dt);
+  if (input.dashBuffer > 0 && player.dashCd <= 0 && player.dashTimer <= 0) startRoll();
   input.dashPressed = false;
+  input.parryPressed = false;
   if (player.dashTimer > 0) {
     Motion.propel(player, dt);
     for (let i = WORLD.barrels.length - 1; i >= 0; i--) {
@@ -68,7 +76,9 @@ function updateActions(dt) {
   }
 
   const free = player.atkTimer <= 0 && !player.downSmash && !player.knockdown && player.offBalanceTimer <= 0;
-  if (input.parryPressed && canParry()) {
+  if (player.knockdown || player.downSmash || player.offBalanceTimer>0) input.parryBuffer=0;
+  if (input.parryBuffer > 0 && canParry()) {
+    input.dashBuffer = input.parryBuffer = 0;
     player.atkTimer = 0;
     player.parryWindow = PARRY_DURATION;
     player.parryCd = player.parryCdMax;
@@ -77,14 +87,12 @@ function updateActions(dt) {
     player.vx *= 0.2;
     sfx.slash(1);
   }
-  input.parryPressed = false;
-
   // Keep a single early tap near the end of a swing, never auto-repeat.
   input.attackBuffer = input.atkPressed ? 0.115 : Math.max(0, input.attackBuffer - dt);
   input.atkPressed = false;
   if (player.knockdown || player.parryWindow > 0 || player.downSmash) input.attackBuffer = 0;
   if (free && input.attackBuffer > 0 && player.atkCd <= 0) {
-    input.attackBuffer = 0;
+    input.attackBuffer = input.parryBuffer = input.dashBuffer = 0;
     startAttackSwing();
   }
 }

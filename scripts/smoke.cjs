@@ -5,6 +5,77 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 
+async function checkGestures(page, touch, center) {
+  const stick=await center(11,'#stick-zone',42);
+  const reverse={...stick,x:stick.x-84};
+  const jump=await center(12,'#btn-jmp');
+  const slash=await center(13,'#btn-atk');
+  const dash=await center(14,'#btn-dash');
+  async function reset() {
+    await page.evaluate(()=>{
+      enterRoom(1);
+      player.x=700;
+      WORLD.enemies=[];
+      WORLD.barrels=[];
+      WORLD.platforms=WORLD.platforms.slice(0,3);
+    });
+    await page.waitForFunction(()=>player.coyoteTimer>0);
+  }
+  await reset();
+  await touch('touchStart',stick);
+  await touch('touchStart',stick,slash);
+  await page.waitForFunction(()=>player.comboStep===1 && input.x>0);
+  await touch('touchMove',reverse,slash);
+  await touch('touchEnd',slash);
+  await page.waitForFunction(()=>input.x<0 && player.facing===-1 && player.vx<0);
+  await touch('touchEnd');
+
+  await reset();
+  await touch('touchStart',stick);
+  await touch('touchStart',stick,jump);
+  await page.waitForFunction(()=>player.vy<0 && input.x>0);
+  await touch('touchStart',stick,jump,slash);
+  await page.waitForFunction(()=>player.atkCd>0 && !player.grounded && input.jumpHeld);
+  // Lift only the middle finger and drag the other action off the button.
+  await touch('touchEnd',jump);
+  await touch('touchMove',stick,{...slash,x:slash.x-190});
+  assert.ok(await page.evaluate(()=>input.x>0 && !input.jumpHeld &&
+    document.getElementById('btn-atk').classList.contains('pressed')));
+  await touch('touchCancel');
+  assert.ok(await page.evaluate(()=>!input.x && !input.jumpHeld && !document.querySelector('.pressed')));
+
+  await reset();
+  await touch('touchStart',jump);
+  await page.waitForFunction(()=>player.vy<0);
+  await touch('touchStart',jump,dash);
+  await page.waitForFunction(()=>player.airDash && player.dodgeWindow>0);
+  await touch('touchEnd');
+
+  await reset();
+  await touch('touchStart',reverse);
+  await touch('touchStart',reverse,dash);
+  await page.waitForFunction(()=>player.vx<0 && player.dashTimer>0 && !player.airDash &&
+    document.getElementById('btn-dash').classList.contains('evading'));
+  await touch('touchEnd',dash);
+  assert.ok(await page.evaluate(()=>input.x<0));
+  // Simulate the events a WebView sends when the activity is backgrounded.
+  // Check that both input ownership and the simulation return to a safe state.
+  await page.evaluate(()=>{
+    window.dispatchEvent(new Event('blur'));
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+  });
+  await touch('touchEnd');
+  const t=await page.evaluate(()=>simulationTime);
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  assert.ok(await page.evaluate(t=>paused && simulationTime===t && !input.x &&
+    !input.dashBuffer && !input.parryBuffer,t));
+  await page.tap('#btn-resume');
+  await page.waitForFunction(()=>player.dashCd<=0 && player.vx===0);
+  await touch('touchStart',stick);
+  await page.waitForFunction(()=>input.x>0 && player.vx>0);
+  await touch('touchEnd');
+  console.log('OK  three fingers, run/attack/turn, jump/attack, air and ground dodge, background and return');
+}
 
 async function checkLayouts(page) {
   const screens = [[568,320], [640,360], [844,390], [932,430], [1024,768], [320,568], [390,844]];
@@ -27,6 +98,11 @@ async function checkLayouts(page) {
         const r = box(id);
         const hit = document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
         if (r.width < 41 || r.height < 41 || !hit || !hit.closest('#' + id)) failures.push('bad hit area ' + id);
+      }
+      const actions=['btn-atk','btn-dash','btn-jmp','btn-parry','btn-use'].map(box);
+      for (const [i,a] of actions.entries()) for (const b of actions.slice(i+1)) {
+        const d=Math.hypot(a.x+a.width/2-b.x-b.width/2,a.y+a.height/2-b.y-b.height/2);
+        if (d<(a.width+b.width)/2) failures.push('touch targets intersect');
       }
       const fits = id => {
         const m = document.getElementById(id);
@@ -210,6 +286,7 @@ async function smoke() {
     await page.waitForFunction(() => player.dashTimer <= 0 && player.grounded);
     assert.equal(await page.evaluate(() => player.atkCd), 0);
     console.log('OK  pause, resume, no hidden attack');
+    await checkGestures(page, touch, center);
     await page.evaluate(() => {
       // The preceding jump and dash can land on a one-way surface, safely
       // above a ground wave. Put the lethal fixture on the actual floor.

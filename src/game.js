@@ -81,7 +81,8 @@ const newPlayerState = () => ({
   airDash: false,
   recoveryRoll: false,
   dashCd: 0,
-  dashCdMax: 0.62,
+  dashCdMax: Motion.cooldown,
+  dodgeWindow: 0,
   parryWindow: 0,
   parryCd: 0,
   parryCdMax: 0.58,
@@ -205,8 +206,7 @@ function update(dt) {
       player.grabCooldown = 0.35;
       sfx.jump();
     }
-    input.jumpBuffer = input.attackBuffer = 0;
-    input.dashPressed = input.atkPressed = input.parryPressed = false;
+    Controls.clearActions();
     updateWorldEntities(dt);
     return;
   }
@@ -422,8 +422,7 @@ function enterRoom(number) {
     Controls.clear();
   }
   Object.assign(player, newPlayerState());
-  input.jumpBuffer = input.attackBuffer = 0;
-  input.atkPressed = input.dashPressed = input.parryPressed = input.usePressed = false;
+  Controls.clearActions();
   hitstopTimer = 0;
   pausedForModal = false;
   hud.dialog(paused);

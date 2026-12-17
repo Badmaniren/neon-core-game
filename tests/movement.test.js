@@ -184,3 +184,119 @@ test('steering back over a released grip cannot loop the same climb after its ti
     assert.equal(p.ledgeGrab?.dir,dir,'a fresh jump can catch it again');
   }
 });
+
+test('short ground turns keep the leading foot facing along the current motion', () => {
+  for (const speed of [85,140,205,310]) for (const dir of [-1,1]) {
+    const g=course(), {player:p, input}=g;
+    p.vx=speed*dir;
+    p.facing=dir;
+    input.x=-dir;
+    for(let n=0;n<34;n++) {
+      g.steps(1);
+      assert.ok(p.facing*p.vx>=0, 'sliding backwards at '+speed);
+    }
+    assert.equal(p.vx,-dir*p.moveSpeed);
+  }
+});
+
+test('ground launch and mid-air corrections remain responsive without changing jump height', () => {
+  const g=course(), {player:p,input,WORLD:w}=g;
+  input.x=1;
+  g.steps(19);
+  assert.equal(p.vx,p.moveSpeed);
+  input.jumpBuffer=.16;
+  input.jumpHeld=true;
+  g.steps(1);
+  const x=p.x;
+  input.x=-1;
+  let height=0;
+  for (let n=1;n<=100;n++) {
+    g.steps(1);
+    assert.ok(p.x-x<29,'countersteering should take less than one body width');
+    if (n===24) assert.ok(p.vx<0);
+    height=Math.max(height,w.FLOOR_Y-p.h-p.y);
+  }
+  assert.ok(p.grounded && height>110 && height<112);
+});
+
+test('last-moment defensive taps survive cooldown, older taps and pauses never replay', () => {
+  for (const action of ['dash','parry']) for (const delay of [.05,.15,'pause','hurt']) {
+    const g=course(), {player:p,input}=g;
+    p[action+'Cd']=typeof delay==='number' ? delay : .05;
+    input[action+'Pressed']=true;
+    g.steps(1);
+    if (delay==='pause') { g.pauseGame(true); g.pauseGame(false); }
+    if (delay==='hurt') g.hurtPlayer(1,0);
+    g.steps(21);
+    const fired=action==='dash'?p.dashTimer>0:p.parryWindow>0;
+    assert.equal(fired,delay===.05,action+' '+delay);
+  }
+});
+
+test('a buffered guard flows from a late roll input but never activates twice', () => {
+  const g=course(), {player:p,input}=g;
+  input.dashPressed=true;
+  g.steps(23);
+  input.parryPressed=true;
+  g.steps(5);
+  assert.equal(p.parryWindow,0);
+  g.steps(1);
+  assert.ok(p.parryWindow>0 && p.dashTimer===0);
+  g.steps(89);
+  assert.ok(p.parryWindow<=0 && p.parryCd<=0);
+});
+
+test('one simultaneous defensive chord cannot consume both abilities as a cooldown expires', () => {
+  const g=course(), {player:p,input}=g;
+  p.dashCd=.04;
+  input.parryPressed=input.dashPressed=true;
+  g.steps(11);
+  assert.ok(p.parryWindow>0 && p.dashTimer===0 && p.dashCd<=0);
+});
+
+test('leaning on a wall cannot alternate contact, replay impact or gain speed', () => {
+  for (const dir of [-1,1]) {
+    const g=course(), {player:p,input,WORLD:w}=g;
+    const wall={type:'wall',x:700,y:285,w:48,h:150};
+    w.platforms.push(wall);
+    const expected=dir===1 ? wall.x-p.w : wall.x+wall.w;
+    p.x=expected-dir;
+    p.vx=p.moveSpeed*dir;
+    input.x=dir;
+    for(let n=0;n<240;n++) {
+      g.steps(1);
+      assert.equal(p.x,expected);
+      assert.equal(p.vx,0);
+      assert.equal(p.wallDir,dir);
+      if(n>18) assert.equal(p.wallImpact,0);
+    }
+    input.x=-dir;
+    g.steps(1);
+    assert.ok((p.x-expected)*dir<0);
+  }
+});
+
+test('dodge feedback ends on the exact tick damage returns, including a wall stop', () => {
+  for (const action of ['roll','air','wall','recovery']) {
+    const g=course(), {player:p,input,WORLD:w}=g;
+    if (action==='wall') w.platforms.push({type:'wall',x:755,y:290,w:48,h:145});
+    if (action==='air') Object.assign(p,{y:262,grounded:false});
+    if (action==='recovery') p.knockdown=true;
+    input.dashPressed=true;
+    for(let n=0;n<48;n++) {
+      g.steps(1);
+      g.updateHUD();
+      const shown=g.document.getElementById('btn-dash').classList.contains('evading');
+      assert.equal(shown,p.invuln>0);
+      if (shown) {
+        g.hurtPlayer(10,0);
+        assert.equal(p.hp,100);
+      } else {
+        g.hurtPlayer(10,0);
+        assert.equal(p.hp,90);
+        break;
+      }
+    }
+    assert.equal(p.hp,90);
+  }
+});

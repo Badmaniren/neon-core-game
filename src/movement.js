@@ -2,6 +2,7 @@
 // and actions are available throughout braking, including on the first tick.
 const Motion = (() => {
   const drive = 28 * Physics.STEP;
+  const cooldown = .62;
   const plant = 21 * Physics.STEP;
   const strideOut = 10 * Physics.STEP;
   const skid = 19 * Physics.STEP;
@@ -23,8 +24,9 @@ const Motion = (() => {
     p.airDash = !recovery && !p.grounded;
     p.dashDuration = recovery ? 30*Physics.STEP : drive;
     p.dashTimer = p.dashDuration;
-    p.dashCd = p.dashCdMax * (recovery ? .5 : 1);
-    p.invuln = Math.max(p.invuln, recovery ? .35 : .28);
+    p.dashCd = p.dashCdMax = cooldown * (recovery ? .5 : 1);
+    p.dodgeWindow = recovery ? .35 : .28;
+    p.invuln = Math.max(p.invuln, p.dodgeWindow);
     if (input.x) p.facing = Math.sign(input.x);
     p.rollEntry = Math.min(p.moveSpeed, Math.max(66, p.vx*p.facing));
     p.vy = recovery ? -190 : 0;
@@ -44,7 +46,7 @@ const Motion = (() => {
     p.vx = p.facing * speedAt(t, p.rollEntry, p.recoveryRoll);
     if (p.dashTimer > .075) input.jumpBuffer = input.attackBuffer = 0;
     else if (input.atkPressed) input.attackBuffer = .115;
-    input.atkPressed = input.parryPressed = false;
+    input.atkPressed = false;
   }
 
   function plantFoot(p, wall = false) {
@@ -66,6 +68,7 @@ const Motion = (() => {
   }
 
   function tick(p, dt) {
+    p.dodgeWindow = Math.max(0,p.dodgeWindow-dt);
     p.wallImpact = Math.max(0,p.wallImpact-dt);
     p.landing = Math.max(0,p.landing-dt);
     p.rollBrake = Math.max(0,p.rollBrake-dt);
@@ -105,8 +108,11 @@ const Motion = (() => {
       grit(p, 14, 1, 5);
       sfx.brake();
     }
-    if (dir && p.skidTimer <= 0 && !p.isWallFlipping) p.facing = dir;
-    const accel = p.grounded ? (reversing ? 2450 : dir ? 1550 : 2050) : (dir ? 930 : 300);
+    if (dir && !reversing && p.skidTimer <= 0 && !p.isWallFlipping) p.facing = dir;
+    // Keep the wall kick and the climb's authored arc. An ordinary jump
+    // responds faster to a deliberate reversal than to lifting the thumb.
+    const accel = p.grounded ? (reversing ? 3010 : dir ? 2140 : 2050) :
+      p.isWallFlipping || p.climbing ? (dir ? 930 : 300) : (reversing ? 1760 : dir ? 1280 : 485);
     p.vx = Physics.approach(p.vx, target, accel*dt);
     if (reversing && p.vx*dir >= 0) {
       if (!p.isWallFlipping) p.facing = dir;
@@ -145,5 +151,5 @@ const Motion = (() => {
       });
     }
   }
-  return {drive,plant,skid,brace,strideOut,start,propel,tick,steer,land,plantFoot};
+  return {drive,cooldown,plant,skid,brace,strideOut,start,propel,tick,steer,land,plantFoot};
 })();
