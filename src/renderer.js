@@ -41,6 +41,13 @@ function drawEffects(t) {
     if (!Scene.onScreen(pt.x,10)) continue;
     ctx.fillStyle = pt.color;
     ctx.globalAlpha = Math.min(1, pt.life / pt.maxLife);
+    if (pt.streak) {
+      const n=Math.ceil(8*ctx.globalAlpha);
+      for (let i=0;i<n;i++) {
+        ctx.fillRect(Math.round(pt.x-pt.vx*i/320),Math.round(pt.y-pt.vy*i/320),i<2?2:1,1);
+      }
+      continue;
+    }
     const size = Math.ceil(pt.size * ctx.globalAlpha * .85);
     ctx.fillRect(Math.round(pt.x),Math.round(pt.y),size,size);
   }

@@ -50,6 +50,21 @@ window.spawnParticles = function(x, y, color, count = 12, speed = 220, gravity =
   }
 };
 
+// Short directional metal sparks leave the silhouette readable. They
+// share the particle budget and never consume combat randomness.
+function strikeSparks(x,y,dir,kind) {
+  const block=kind==='parry', hammer=kind==='hammer', light=kind==='daggers';
+  const count=block ? 11 : hammer ? 8 : light ? 4 : 6;
+  for (let i=0;i<count && WORLD.particles.length<340;i++) {
+    const angle=(fxRandom()-.55)*(block ? 4.8 : hammer ? 3.6 : 2.7);
+    const speed=110+fxRandom()*(block ? 330 : 215);
+    const life=(block ? .18 : light ? .08 : .13)+fxRandom()*.09;
+    const color=block ? '#87edff' : hammer ? '#ff9b32' : light ? '#b9e8ff' : '#ffdb94';
+    WORLD.particles.push({x,y,vx:dir*Math.cos(angle)*speed,vy:Math.sin(angle)*speed-35,
+      life,maxLife:life,gravity:480,size:1,streak:true,color:i%3 ? color : '#fffce2'});
+  }
+}
+
 window.addFloatText = function(x, y, text, color = '#f5efe6', big = false) {
   if (WORLD.floatTexts.length >= 28) WORLD.floatTexts.shift();
   // Stack messages from the same impact instead of drawing one over another.

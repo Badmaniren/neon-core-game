@@ -132,17 +132,27 @@ class AudioEngine {
     this.tone(t, pitch * 1.49, pitch * 1.5, length * .65, volume * .46);
     this.tone(t, pitch * 2.17, pitch * 2.15, length * .42, volume * .36);
   }
-  slash(step = 1, pitch = 1) {
+  slash(step = 1, pitch = 1, contact) {
     this.play('slash', .05, t => {
       const force = step === 3 ? 1.24 : 1;
-      const delay = Math.min(.18, (step === 3 ? .122 : .082) / pitch);
+      const delay = contact ?? Math.min(.18, (step === 3 ? .122 : .082) / pitch);
       this.air(t, (step === 2 ? 800 : 2300) * pitch, (step === 2 ? 3400 : 235) * pitch,
         delay + .21, .39 * force, delay);
       this.tone(t, 180 * pitch, 57, delay + .17, .09 * force, 'triangle', delay * .75);
     });
   }
-  impact(heavy = false) {
+  impact(heavy = false, kind) {
     this.play('impact', .036, t => {
+      if (kind==='daggers') {
+        this.air(t,5000,850,.114,.32);
+        this.ring(t+.006,1120,.083,.125);
+        this.tone(t,244,96,.11,.21);
+        return;
+      }
+      if (kind==='hammer') {
+        this.tone(t,103,34,.33,.28);
+        this.air(t+.02,860,70,.27,.31);
+      }
       this.air(t, 3300, 110, .18, .47);
       this.tone(t, heavy ? 155 : 210, 39, heavy ? .42 : .25, heavy ? .46 : .32);
       this.ring(t + .008, heavy ? 376 : 613, .095, .29);

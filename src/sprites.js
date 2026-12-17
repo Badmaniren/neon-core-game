@@ -99,7 +99,7 @@ const Actors = (() => {
     const span = turn === 1 ? 1.82 : min(1.82,max(.1,.52-angle));
     crescent(radius+2, 7, span, color);
     crescent(radius+2, 2.4, span*.82, '#fffbe1');
-    if (reach > radius + 16) {
+    if (reach > radius + 9) {
       ctx.globalAlpha *= .66;
       crescent(reach-6,3,span*.84,color);
     }
@@ -113,7 +113,7 @@ const Actors = (() => {
     if (p.knockdown) return ['knockdown',1-p.knockdownTimer/.65];
     if (p.invuln > .57) return ['wounded',0];
     if (p.downSmash) return ['plunge',wrap(time*4)];
-    if (p.atkTimer > 0 && p.comboStep) return ['swing' + p.comboStep,1-p.atkTimer/p.atkDuration];
+    if (p.atkTimer > 0 && p.comboStep) return ['swing' + p.comboStep,swingPhase(p)];
     if (p.parryWindow > 0) return ['parry', 1-p.parryWindow/PARRY_DURATION];
     if (p.offBalanceTimer > 0 || p.atkTimer > 0) return ['stun',wrap(time*2)];
     if (p.isWallFlipping) return ['flip',p.flipAngle/tau];
@@ -234,7 +234,8 @@ const Actors = (() => {
     ctx.scale(e.facing*scale,scale);
     if (ghost) ctx.globalAlpha = .92;
     const tell = action === 'windup';
-    paint(rect, e.flashTimer > .052 ? '#ffefdac0' : tell && phase > .77 ? '#ff802078' : '');
+    // Keep the outline and the boss windup legible through hit-stop.
+    paint(rect, tell && phase > .77 ? '#ff80206e' : e.flashTimer > .052 ? '#ffefd981' : '');
     if (action === 'strike' && phase < .66) {
       slash(rect,'#ff8840',ENEMY_STYLE[e.type].range/scale,1,1-phase);
     }

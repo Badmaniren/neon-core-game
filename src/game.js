@@ -67,6 +67,7 @@ const newPlayerState = () => ({
   atkTimer: 0,
   atkDuration: 0.28,
   atkHitChecked: false,
+  swing: null,
   atkCd: 0,
   atkCdMax: 0.3,
   downSmash: false,
@@ -267,7 +268,12 @@ function update(dt) {
   const wasGrounded = player.grounded;
   const oldX = player.x;
   let travel = player.vx * dt;
-  if (player.atkTimer > 0 && !player.downSmash && player.offBalanceTimer <= 0) {
+  // Releasing the stick next to a foe should brake on the near side.
+  // An intentional run, jump, dodge or knockback still crosses freely.
+  const coasting = !input.x && player.grounded && player.dashTimer<=0 &&
+    !player.rollBrake && !player.knockdown && player.invuln<=0;
+  if ((player.atkTimer > 0 || coasting || input.attackBuffer>0 && player.grounded) &&
+      !player.downSmash && player.offBalanceTimer <= 0 && player.dashTimer<=0) {
     for (const e of WORLD.enemies) {
       if (e.hp > 0) travel = lungeDistance(player, e, travel);
     }

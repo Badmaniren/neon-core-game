@@ -30,7 +30,9 @@ function enemyStrike(e, style, dx, dy, visible) {
     e.state = 'stunned';
     e.timer = e.type === 'boss' ? 1.5 : 2.3;
     e.vx = -e.facing * 260;
-    spawnParticles(player.x + player.w / 2 + player.facing * 14, player.y + 26, '#a2e2ef', 22, 340);
+    const side = -e.facing;
+    strikeSparks(player.x + player.w/2 + side*17,player.y+26,side,'parry');
+    feedback.pulse(29);
     addFloatText(e.x + e.w / 2, e.y - 16, 'Парирование', '#a2e2ef', true);
     RelicCombat.parry(e);
     if (player.chainLightning) triggerChainLightning(e, Math.round(player.dmg * 0.85));

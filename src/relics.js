@@ -78,6 +78,7 @@ const Relics = (() => {
       // Never finish a queued sword strike with a different weapon's stats.
       if (p.comboStep && !p.downSmash) {
         p.atkTimer = p.comboWindow = p.comboStep = 0;
+        p.swing = null;
         p.atkHitChecked = true;
       }
     } else if (r.id==='shock') p.chainLightning=true;

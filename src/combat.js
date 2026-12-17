@@ -2,6 +2,7 @@
 // their cooldowns on one input tick. Cooldowns survive an interruption.
 function interruptAction() {
   player.atkTimer = player.comboWindow = player.comboStep = player.parryWindow = 0;
+  player.swing = null;
   player.rollBrake = player.skidTimer = player.landing = player.offBalanceTimer = player.flipAngle = 0;
   player.downSmash = player.isWallFlipping = player.climbing = player.variableJump = false;
   player.plungeStart = 0;
@@ -14,6 +15,49 @@ function startRoll() {
 }
 
 const PARRY_DURATION = .32;
+
+// Windup ends at the fifth interval of the 13-pose swing. The next
+// interval sweeps the active edge. Durations are in simulation seconds.
+const WEAPONS = {
+  greatsword: {
+    windup:.42, active:.044, reach:[81,78,86], high:[62,78,72], low:[10,14,5],
+    duration:[.24,.24,.34], lunge:[165,165,290], pitch:1,
+    stop:[.033,.033,.058], shake:[3.5,3.5,7], pulse:[14,14,27]
+  },
+  daggers: {
+    windup:.35, active:.025, reach:[55,53,64], high:[50,63,58], low:[17,20,10],
+    duration:[.16,.16,.34], lunge:[210,210,280], pitch:1.45,
+    stop:[.016,.016,.033], shake:[2,2,4.5], pulse:[8,8,17]
+  },
+  hammer: {
+    windup:.50, active:.058, reach:[80,78,86], high:[66,76,74], low:[5,9,0],
+    duration:[.26,.26,.42], lunge:[142,142,350], pitch:.72,
+    stop:[.05,.05,.075], shake:[6,6,9], pulse:[24,24,38]
+  }
+};
+
+function newSwing() {
+  return { touched:new Set(), connected:false, primary:false, chained:false };
+}
+
+function swingPhase(p) {
+  const style=WEAPONS[p.weaponType];
+  const progress=1-p.atkTimer/p.atkDuration;
+  const end=style.windup+style.active/p.atkDuration;
+  if (progress<style.windup) return (4.49/12)*progress/style.windup;
+  if (progress<end) return (5+(progress-style.windup)/(end-style.windup))/12;
+  return .5+.5*(progress-end)/(1-end);
+}
+
+function advanceSwing(dt) {
+  const style=WEAPONS[player.weaponType];
+  const elapsed=player.atkDuration*(1-style.windup)-player.atkTimer;
+  if (elapsed<0) return;
+  // Even a coarse step that straddles the entire window gets one sample.
+  const last=elapsed+dt>=style.active;
+  executeWeaponImpact(player.swing,last);
+  if (last) player.swing=null;
+}
 
 function canParry() {
   // The last 75 ms of the follow-through can flow into a guard, but
@@ -50,6 +94,9 @@ function updateActions(dt) {
     0 : Math.max(0,input.dashBuffer-dt);
   input.parryBuffer = input.parryPressed ? grace : input.dashPressed || input.atkPressed ?
     0 : Math.max(0,input.parryBuffer-dt);
+  // A guard tapped during the windup must not automatically follow a fast
+  // dagger hit. Late inputs can chain once the weapon has made contact.
+  if (player.swing && !player.swing.connected) input.parryBuffer = 0;
   if (input.dashBuffer > 0 && player.dashCd <= 0 && player.dashTimer <= 0) startRoll();
   input.dashPressed = false;
   input.parryPressed = false;
@@ -71,8 +118,8 @@ function updateActions(dt) {
 
   if (player.atkTimer > 0) {
     player.atkTimer = Math.max(0, player.atkTimer - dt);
-    const progress = 1 - player.atkTimer / player.atkDuration;
-    if (!player.atkHitChecked && !player.downSmash && progress >= 0.42) executeWeaponImpact();
+    if (player.swing && !player.atkHitChecked && !player.downSmash) advanceSwing(dt);
+    if (!player.atkTimer && player.comboStep===3) player.comboStep=0;
   }
 
   const free = player.atkTimer <= 0 && !player.downSmash && !player.knockdown && player.offBalanceTimer <= 0;
@@ -80,6 +127,7 @@ function updateActions(dt) {
   if (input.parryBuffer > 0 && canParry()) {
     input.dashBuffer = input.parryBuffer = 0;
     player.atkTimer = 0;
+    if (player.comboStep===3) player.comboStep=0;
     player.parryWindow = PARRY_DURATION;
     player.parryCd = player.parryCdMax;
     player.rollBrake = player.skidTimer = player.landing = 0;
@@ -98,6 +146,7 @@ function updateActions(dt) {
 }
 
 function startAttackSwing() {
+  player.swing=null;
   if (input.x) player.facing = Math.sign(input.x);
   player.rollBrake = player.skidTimer = player.landing = 0;
   if (!player.grounded && input.y > 0.4) {
@@ -121,24 +170,22 @@ function startAttackSwing() {
   }
 
   const isFinisher = player.comboStep === 3;
-  const isHammer = player.weaponType === 'hammer';
-  const isDaggers = player.weaponType === 'daggers';
-
-  player.atkDuration = (isFinisher ? (isHammer ? 0.42 : 0.34) : (isDaggers ? 0.16 : 0.24)) * player.atkSpeedMult;
+  const style = WEAPONS[player.weaponType];
+  const step=player.comboStep-1;
+  player.swing=newSwing();
+  player.atkDuration = style.duration[step] * player.atkSpeedMult;
   player.atkTimer = player.atkDuration;
   player.atkHitChecked = false;
   player.atkCd = (isFinisher ? 0.58 : (player.comboStep === 2 ? 0.30 : 0.26)) * player.atkSpeedMult;
   player.atkCdMax = player.atkCd;
   player.comboWindow = isFinisher ? 0 : 0.78;
 
-  const lunge = isFinisher ? (isHammer ? 350 : 290) : (isDaggers ? 210 : 165);
-  player.vx = player.facing * lunge;
-  sfx.slash(player.comboStep, isDaggers ? 1.4 : (isHammer ? 0.72 : 1.0));
+  player.vx = player.facing * style.lunge[step];
+  sfx.slash(player.comboStep, style.pitch, player.atkDuration*style.windup);
 }
 
 function attackReach(p) {
-  const base = p.weaponType === 'hammer' ? 76 : p.weaponType === 'daggers' ? 48 : 70;
-  return base + (p.comboStep === 3 ? 16 : 0) + p.rangeBonus;
+  return WEAPONS[p.weaponType].reach[(p.comboStep || 1)-1] + p.rangeBonus;
 }
 
 // A committed lunge has a stopping distance. Walking, jumping and rolling
@@ -152,8 +199,8 @@ function lungeDistance(attacker, target, travel) {
   return Math.sign(travel) * Math.max(0, Math.abs(dx) - spacing);
 }
 
-function executeWeaponImpact() {
-  player.atkHitChecked = true;
+function executeWeaponImpact(swing=newSwing(), last=true) {
+  player.atkHitChecked = last;
   const isFinisher = player.comboStep === 3;
   const isHammer = player.weaponType === 'hammer';
   const isDaggers = player.weaponType === 'daggers';
@@ -162,14 +209,25 @@ function executeWeaponImpact() {
   const pxCenter = player.x + player.w / 2;
   const pyCenter = player.y + player.h / 2;
   const hitX = player.facing === 1 ? pxCenter : pxCenter - reach;
-  // Высота удара зависит от шага комбо: 1 — в живот/грудь, 2 — снизу вверх в голову, 3 — сверху вниз!
-  const hitY = player.y + (player.comboStep === 1 ? 18 : (player.comboStep === 2 ? -4 : 6));
+  const style = WEAPONS[player.weaponType];
+  const step = (player.comboStep || 1)-1;
+  const hitY = player.y + player.h - style.high[step];
   const hitW = reach;
-  const hitH = player.h - 6;
+  const hitH = style.high[step]-style.low[step];
+  // Clip the corners of the sweep to the leading edge of the painted arc.
+  // A box directly underneath the feet or beyond the tip cannot be hit.
+  const reaches = b => {
+    if (!rectOverlap(hitX,hitY,hitW,hitH,b.x,b.y,b.w,b.h)) return false;
+    const x=pxCenter+player.facing*6, y=player.y+player.h-33;
+    const dx=Math.max(0,b.x-x,x-b.x-b.w);
+    const dy=Math.max(0,b.y-y,y-b.y-b.h);
+    return dx*dx+dy*dy <= (reach-6)**2;
+  };
 
   let hitAnything = false;
 
   for (const chain of WORLD.chains) {
+    if (swing.touched.has(chain)) continue;
     let touched = false;
     for (let i=1; i<chain.nodes.length; i++) {
       const n = chain.nodes[i];
@@ -179,6 +237,7 @@ function executeWeaponImpact() {
       touched = true;
     }
     if (touched) {
+      swing.touched.add(chain);
       chain.awake = true;
       sfx.chainClink();
     }
@@ -199,7 +258,7 @@ function executeWeaponImpact() {
   // 3. Разрушение бочек
   for (let i = WORLD.barrels.length - 1; i >= 0; i--) {
     const b = WORLD.barrels[i];
-    if (rectOverlap(hitX, hitY, hitW, hitH, b.x, b.y, b.w, b.h) &&
+    if (reaches(b) &&
         hasLineOfSight(pxCenter, pyCenter, b.x + b.w / 2, b.y + b.h / 2)) {
       hitAnything = true;
       breakBarrel(i);
@@ -208,16 +267,18 @@ function executeWeaponImpact() {
 
   // Resolve contacts from the hilt outwards, independent of spawn order.
   // Keep the world's AI/render order intact and recheck life after procs.
-  const hits = WORLD.enemies.filter(e => e.hp > 0 &&
-    rectOverlap(hitX, hitY, hitW, hitH, e.x, e.y, e.w, e.h) &&
+  const hits = WORLD.enemies.filter(e => e.hp > 0 && !swing.touched.has(e) && reaches(e) &&
     hasLineOfSight(pxCenter, pyCenter, e.x + e.w/2, e.y + e.h/2));
   const distance = e => Math.hypot(e.x + e.w/2 - pxCenter, e.y + e.h/2 - pyCenter);
   hits.sort((a,b) => distance(a) - distance(b));
-  let chained = false;
   for (const e of hits) {
     if (e.hp <= 0) continue;
+    swing.touched.add(e);
     const exCenter = e.x + e.w / 2, eyCenter = e.y + e.h / 2;
     hitAnything = true;
+    const contact = Math.max(6, Math.min(reach-2, (exCenter-pxCenter)*player.facing-e.w*.32));
+    const contactY = Math.max(e.y+2, Math.min(e.y+e.h-2,pyCenter+(step===1 ? -10 : 3)));
+    strikeSparks(pxCenter+contact*player.facing, contactY, player.facing, player.weaponType);
     const stunnedBonus = (e.state === 'stunned' || e.legBroken) ? 1.6 : 1.0;
     const isCrit = isFinisher || e.state === 'stunned' || Math.random() < player.critChance;
     const dmg = Math.round(player.dmg * (isFinisher ? 1.5 : 1.0) * (isCrit ? 1.65 : 1.0) * stunnedBonus);
@@ -270,18 +331,22 @@ function executeWeaponImpact() {
       }
     }
 
-    RelicCombat.melee(e,e===hits[0],player.comboStep);
-    if (!chained && player.chainLightning && (isFinisher || e.state === 'stunned')) {
-      chained = true;
+    RelicCombat.melee(e,!swing.primary,player.comboStep);
+    swing.primary = true;
+    if (!swing.chained && player.chainLightning && (isFinisher || e.state === 'stunned')) {
+      swing.chained = true;
       triggerChainLightning(e, Math.round(dmg * 0.65));
     }
   }
 
-  if (hitAnything) {
-    hitstopTimer = isFinisher ? 0.07 : 0.035;
-    cam.shake = isFinisher ? 10 : 4.5;
-    feedback.pulse(isFinisher ? 40 : 16);
-  } else if (isFinisher && !isDaggers && !player.noOverswing && player.grounded) {
+  if (hitAnything && !swing.connected) {
+    swing.connected = true;
+    hitstopTimer = style.stop[step];
+    cam.shake = style.shake[step];
+    feedback.pulse(style.pulse[step]);
+    // Load the striking foot. Do not reverse the player's motion on a hit.
+    player.vx *= isHammer ? .15 : isDaggers ? .86 : .50;
+  } else if (last && !swing.connected && isFinisher && !isDaggers && !player.noOverswing && player.grounded) {
     player.offBalanceTimer = isHammer ? 0.60 : 0.42;
     player.vx = player.facing * (isHammer ? 420 : 340);
     player.atkCd = 0.72;
@@ -310,8 +375,8 @@ function applyAnatomyDamage(e, dmg, knockVx, isCrit, weaponKind) {
     e.timer = weaponKind === 'hammer' ? 0.42 : 0.25;
   }
 
-  sfx.impact(weaponKind === 'hammer' || isCrit);
-  spawnParticles(e.x + e.w / 2, e.y + e.h / 2, '#e03448', isCrit ? 18 : 10, 270);
+  sfx.impact(weaponKind === 'hammer' || isCrit,weaponKind);
+  spawnParticles(e.x + e.w / 2, e.y + e.h / 2, '#e03448', isCrit ? 8 : 4, 210);
   addFloatText(e.x + e.w / 2, e.y - 8, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? '#ffbe42' : '#f5efe6', isCrit);
 
   if (WORLD.bloodStains.length < 75) {
