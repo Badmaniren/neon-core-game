@@ -16,6 +16,7 @@ function startRoll() {
 }
 
 const PARRY_DURATION = .32;
+const ATTACK_BUFFER = .115;
 
 // Windup ends at the fifth interval of the 13-pose swing. The next
 // interval sweeps the active edge. Durations are in simulation seconds.
@@ -136,10 +137,12 @@ function updateActions(dt) {
     sfx.slash(1);
   }
   // Keep a single early tap near the end of a swing, never auto-repeat.
-  input.attackBuffer = input.atkPressed ? 0.115 : Math.max(0, input.attackBuffer - dt);
+  input.attackBuffer = input.atkPressed ? ATTACK_BUFFER : Math.max(0, input.attackBuffer - dt);
   input.atkPressed = false;
-  if (player.knockdown || player.parryWindow > 0 || player.downSmash) input.attackBuffer = 0;
-  if (free && input.attackBuffer > 0 && player.atkCd <= 0) {
+  // Let a late counter use the normal attack buffer without shortening
+  // the guard. A simultaneous press is discarded, never auto-replayed.
+  if (player.knockdown || player.parryWindow > ATTACK_BUFFER || player.downSmash) input.attackBuffer = 0;
+  if (free && player.parryWindow <= 0 && input.attackBuffer > 0 && player.atkCd <= 0) {
     input.attackBuffer = input.parryBuffer = input.dashBuffer = 0;
     startAttackSwing();
   }

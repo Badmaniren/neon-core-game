@@ -5,6 +5,7 @@ const Physics = (() => {
   const STRIDE_PHASE = Math.PI * 2 * .39 / 34;
   const GRAVITY = 1520;
   const JUMP_SPEED = 575;
+  const CLIMB_SPEED = 540;
   const STEP_HEIGHT = 100;
   const COLUMN_HEIGHT = 150;
   const EPSILON = 1e-6;
@@ -104,5 +105,5 @@ const Physics = (() => {
     return result;
   }
 
-  return { STEP, STRIDE_PHASE, GRAVITY, JUMP_SPEED, STEP_HEIGHT, COLUMN_HEIGHT, releaseJump, approach, moveX, moveY, visible, ledge };
+  return { STEP, STRIDE_PHASE, GRAVITY, JUMP_SPEED, CLIMB_SPEED, STEP_HEIGHT, COLUMN_HEIGHT, releaseJump, approach, moveX, moveY, visible, ledge };
 })();

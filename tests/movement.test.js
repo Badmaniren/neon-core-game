@@ -300,3 +300,70 @@ test('dodge feedback ends on the exact tick damage returns, including a wall sto
     assert.equal(p.hp,90);
   }
 });
+
+test('running contact bends into the next stride without locking speed, jump or reversal',()=>{
+  for (const dir of [-1,1]) for (const action of ['run','jump','turn','roll','swing']) {
+    const {player:p,input,steps}=course();
+    Object.assign(p,{grounded:false,y:p.y-2,vy:560,vx:dir*310,facing:dir});
+    input.x=dir;
+    steps(1);
+    assert.ok(p.grounded && p.runLanding);
+    assert.equal(p.stepPhase,0);
+    if (action==='jump') { input.jumpBuffer=.16; input.jumpHeld=true; }
+    if (action==='turn') input.x=-dir;
+    if (action==='roll') input.dashPressed=true;
+    if (action==='swing') input.atkPressed=true;
+    steps(1);
+    if (action==='run') {
+      assert.ok(p.runLanding && p.stepPhase>0);
+      assert.equal(p.vx,dir*310);
+      steps(11);
+      assert.ok(p.stepPhase>=Math.PI*2/3);
+    }
+    assert.equal(p.runLanding,false,action);
+    if (action==='jump') assert.ok(!p.grounded && p.vy<0);
+    if (action==='turn') assert.ok(p.skidTimer>0);
+    if (action==='roll') assert.ok(p.dashTimer>0);
+    if (action==='swing') assert.ok(p.atkTimer>0);
+  }
+});
+
+test('the camera follows ground travel without springing back after a stop, swing or roll',()=>{
+  for (const dir of [-1,1]) for (const move of ['run','attack','roll']) {
+    const g=course(),{player:p,cam,input,steps}=g;
+    p.x=1280;
+    p.facing=dir;
+    cam.x=g.cameraX();
+    if (move==='run') {input.x=dir;steps(120);input.x=0;}
+    if (move==='attack') input.atkPressed=true;
+    if (move==='roll') input.dashPressed=true;
+    let back=0,previous=cam.x;
+    for(let i=0;i<120;i++){
+      steps(1);
+      back+=Math.max(0,(previous-cam.x)*dir);
+      previous=cam.x;
+    }
+    assert.ok(back<.5,move+' bounced '+back+' px');
+    assert.ok(Math.abs(g.cameraX()-cam.x)<.5);
+  }
+});
+
+test('an ordinary jump keeps the horizon steady while a jump from a ledge reveals the next tier',()=>{
+  for(const height of [0,100,200]) {
+    const {player:p,input,cam,steps,WORLD:w}=course();
+    p.y-=height;
+    if(height)w.platforms.push({x:p.x-30,y:w.FLOOR_Y-height,w:160,h:20,type:'plat'});
+    steps(90);
+    const start=cam.y;
+    input.jumpBuffer=.16;
+    input.jumpHeld=true;
+    let rise=0;
+    for(let i=0;i<110;i++) {
+      steps(1);
+      rise=Math.max(rise,start-cam.y);
+      assert.ok(p.y-cam.y>=16 && p.y+p.h-cam.y<=350);
+    }
+    if(!height) assert.ok(rise<.5,'flat jump drift '+rise);
+    else assert.ok(rise>50,'follow rising platforms');
+  }
+});

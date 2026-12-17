@@ -100,6 +100,22 @@ function pose(kind, action, t, gear) {
         other:[15-7*t,-30-7*t],angle,depth,pitch,wind,lift:0});
       break;
     }
+    case 'touchdown': {
+      // The leading sole travels with the ground for one third of a
+      // stride. Let the knee fold before the scarf and weapon settle.
+      if (t===1) return pose(kind,'run',4/heroActions.run,gear);
+      const [x,y,lean,bx,by,hx,hy,angle,ox,oy,pitch,wind]=keyframes([
+        [0,0,-24,4,-16,-11,-15,-37,3.44,21,-31,.21,.68],
+        [.18,-1,-18,8,-20,-9,-18,-29,3.45,22,-23,.35,.87],
+        [.36,-3,-15,11,-22,-8,-16,-24,3.14,20,-21,.45,.98],
+        [.56,-2,-18,11,-21,-14,-11,-25,2.95,13,-26,.33,.98],
+        [.78,0,-23,8,-6,-12,-4,-30,2.96,7,-34,.18,.97],
+        [1,0,-24,7,8,-10,-2,-31,2.96,7,-36,.12,.94]
+      ],t);
+      Object.assign(q,{x,y,lean,back:[bx,by],front:stride(t/3),hand:[hx,hy],
+        angle,other:[ox,oy],pitch,wind,lift:0,phase:phase/3,wave:sin(phase/3)});
+      break;
+    }
     case 'run':
       q.lift = cos(phase*2+.55)*2;
       q.y = -24 + q.lift;
@@ -153,6 +169,29 @@ function pose(kind, action, t, gear) {
       Object.assign(q, { x:-1, y:-20, lean:0, front:[11,-11], back:[-5,-1], wind:.16,
         hand:[16,-58], other:[13,-58], angle:-1.7, hidden:true, pitch:-.17 });
       break;
+    case 'climb': {
+      if (!t) return pose(kind,'hang',0,gear);
+      if (t===1) return pose(kind,'rise',1,gear);
+      // Pull with the elbows, bring the knee over the lip, then let go.
+      // At takeoff the edge is 58 px above the feet. Follow the ascent
+      // until the trailing hand can clear it and reach back for the blade.
+      const ledge=-58+94*t*(2-t);
+      const [x,y,lean,fx,fy,bx,by,hx,hy,ox,oy,pitch,wind]=keyframes([
+        [0,-1,-20,0,11,-11,-5,-1,16,-58,13,-58,-.17,.16],
+        [.13,-3,-23,3,10,-16,-7,-4,15,-35,14,-35,-.06,.22],
+        [.25,-4,-20,7,10,-22,-9,-8,14,-17,16,-17,.16,.32],
+        [.33,-4,-14,9,16,-20,-12,-12,13,-7,19,-13,.34,.45],
+        [.40,-2,-12,10,19,-15,-16,-13,13,-4,24,-22,.42,.55],
+        [.53,0,-16,11,18,-10,-20,-14,4,-12,26,-32,.29,.7],
+        [.66,1,-22,9,15,-12,-19,-17,-9,-20,25,-40,.11,.73],
+        [.82,0,-26,6,14,-16,-16,-15,-16,-27,22,-46,-.02,.58],
+        [1,0,-27,4,14,-16,-15,-12,-17,-32,21,-45,-.04,.43]
+      ],t);
+      Object.assign(q,{x,y,lean,front:[fx,fy],back:[bx,by],pitch,wind,lift:0,
+        hand:[hx,t<=.4?Math.min(-3,ledge):hy],other:[ox,t<=.27?ledge:oy],
+        hidden:t<.73,angle:2.6+t*.38,depth:Math.min(1,(t-.67)*4)});
+      break;
+    }
     case 'airDash':
       Object.assign(q, { x:-4, y:-26, lean:13, front:[13,-15+4*t], back:[-23,-20+6*t],
         wind:.98, hand:[-10,-27], other:[26,-36], angle:3.2-t*.34, pitch:.32, lift:2 });
@@ -361,7 +400,7 @@ function pose(kind, action, t, gear) {
   return q;
 }
 
-const heroActions = { idle:10, pushOff:5, run:12, rise:4, fall:4, wall:3, hang:4, roll:15, plant:9, strideOut:6,
+const heroActions = { idle:10, pushOff:5, run:12, touchdown:8, rise:4, fall:4, wall:3, hang:4, climb:16, roll:15, plant:9, strideOut:6,
   airDash:5, flip:16, knockdown:6, skid:8, brace:7, land:8, parry:5,
   wounded:3, stun:4, plunge:3, swing1:13, swing2:13, swing3:13, fallDeath:8 };
 const enemyActions = {idle:8,run:10,rise:3,fall:3,windup:8,strike:6,stun:3,wounded:2,crawl:3};

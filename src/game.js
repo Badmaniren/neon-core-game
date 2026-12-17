@@ -89,6 +89,7 @@ const newPlayerState = () => ({
   parryCdMax: 0.58,
   invuln: 0,
   stepPhase: 0,
+  runLanding: false,
   lastStepSign: 1,
   pushOff: 0,
   flipAngle: 0,
@@ -195,7 +196,7 @@ function update(dt) {
       player.ledgeGrab = null;
       player.grabCooldown = 0.35;
     } else if (input.jumpBuffer > 0 || input.y < -0.4) {
-      player.vy = -540;
+      player.vy = -Physics.CLIMB_SPEED;
       player.vx = player.ledgeGrab.dir * 210;
       player.climbing = true;
       player.isWallFlipping = true;
@@ -320,7 +321,7 @@ function update(dt) {
 
   // Drive footsteps from distance travelled, not acceleration into a wall.
   if (player.grounded && !player.landing && player.dashTimer <= 0 && player.skidTimer <= 0 && player.rollBrake <= 0 && Math.abs(player.vx) > 20) {
-    player.stepPhase += Math.abs(player.x - oldX) * Physics.STRIDE_PHASE;
+    if (wasGrounded) player.stepPhase += Math.abs(player.x - oldX) * Physics.STRIDE_PHASE;
     const curSign = Math.sin(player.stepPhase) >= 0 ? 1 : -1;
     if (curSign !== player.lastStepSign) {
       player.lastStepSign = curSign;
@@ -328,6 +329,10 @@ function update(dt) {
       spawnParticles(player.x + player.w / 2, player.y + player.h, '#5c6478', 2, 55, 180);
     }
   }
+
+  if (player.runLanding && (!player.grounded || player.stepPhase>=Motion.touchdown ||
+      player.vx*player.facing<140 || player.skidTimer>0 || player.dashTimer>0 ||
+      player.atkTimer>0 || player.parryWindow>0 || player.knockdown)) player.runLanding=false;
 
   function landOn(surfaceY, vyBefore) {
     player.variableJump = player.climbing = false;
@@ -395,11 +400,11 @@ function updateWorldEntities(dt) {
 
   // Камера
   const targetCamX = cameraX();
-  // Keep ordinary jumps almost level. During a long fall look towards
-  // the landing surface, never letting the feet disappear below the frame.
+  // Keep a full jump from the floor inside the vertical dead zone.
+  // When climbing, follow the higher tier and reveal the landing below.
   const floorView = WORLD.FLOOR_Y - VIEW_H + 55;
   const fallLook = Math.max(0, Math.min(95, (player.vy - 100) * .14));
-  const targetCamY = Math.min(floorView, player.y - VIEW_H * .46 + fallLook);
+  const targetCamY = Math.min(floorView, player.y - VIEW_H * .39 + fallLook);
   cam.x += (targetCamX - cam.x) * Math.min(1, dt * 8);
   cam.y += (targetCamY - cam.y) * Math.min(1, dt * (player.vy > 150 ? 9.5 : 7));
   cam.y = Math.max(cam.y, player.y + player.h - VIEW_H + 40);
@@ -408,7 +413,10 @@ function updateWorldEntities(dt) {
 }
 
 function cameraX() {
-  const look = Math.max(-48, Math.min(48, player.vx * .16));
+  // Stay below the follow lag (about 117 ms) so the camera never passes
+  // the stopping point. Short lunges read better against a steady floor.
+  const lead = player.atkTimer>0 ? .035 : .105;
+  const look = Math.max(-40, Math.min(40, player.vx * lead));
   const margin = Math.min(115, W * .18);
   const center = player.x + player.w / 2 + look - W / 2;
   return Math.max(-margin, Math.min(WORLD.roomWidth - W + margin, center));

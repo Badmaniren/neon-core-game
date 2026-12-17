@@ -7,6 +7,10 @@ const { heroActions, enemyActions } = require('../art/poses.cjs');
 
 const read = filename => fs.readFileSync(path.resolve(__dirname, '..', filename));
 const readTable = (filename, name) => vm.runInNewContext(read('src/' + filename) + '\n' + name);
+const sheets = [
+  ['actors',heroActions,['greatsword','daggers','hammer']],
+  ['foes',enemyActions,['warden','wardenBare','stalker','stalkerBare','wraith','boss']]
+];
 
 function imageSize(name) {
   const bytes = read('src/' + name + '.png');
@@ -24,11 +28,9 @@ function checkRect(label, dimensions, [x, y, w, h]) {
 
 test('every actor action has a complete sequence, valid pivots and bounded flash masks', () => {
   const atlas = readTable('atlas.js', 'ATLAS');
-  const size = imageSize('actors');
-  for (const [actions, sets] of [
-    [heroActions, ['greatsword', 'daggers', 'hammer']],
-    [enemyActions, ['warden', 'wardenBare', 'stalker', 'stalkerBare', 'wraith', 'boss']]
-  ]) {
+  assert.deepEqual(Object.keys(atlas).sort(),sheets.flatMap(s=>s[2]).sort());
+  for (const [sheet, actions, sets] of sheets) {
+    const size = imageSize(sheet);
     for (const set of sets) for (const [action, count] of Object.entries(actions)) {
       const frames = atlas[set][action];
       assert.equal(frames.length, count, set + '/' + action);
@@ -39,7 +41,7 @@ test('every actor action has a complete sequence, valid pivots and bounded flash
         if (action === 'roll' || action === 'knockdown') {
           assert.ok(Math.abs(h-oy) <= 2, set + '/' + action + ' loses ground contact');
         }
-        if (actions === heroActions && ['land','brace','plant','strideOut','skid','idle','pushOff','parry','wounded','fallDeath'].includes(action)) {
+        if (actions === heroActions && ['land','touchdown','brace','plant','strideOut','skid','idle','pushOff','parry','wounded','fallDeath'].includes(action)) {
           assert.equal(h-oy,1,set + '/' + action + ' must rest on the floor');
         }
         if (action === 'brace') assert.equal(w-ox,17,'the palm stays against the wall');
@@ -60,7 +62,10 @@ test('the first step and jump meet at shared poses, one-shots change on every fr
     assert.deepEqual(a.rise.at(-1),a.fall[0]);
     assert.deepEqual(a.pushOff[0],a.idle[0]);
     assert.deepEqual(a.pushOff.at(-1),a.run[2]);
-    for (const action of ['pushOff','rise','fall','wounded','parry','fallDeath']) {
+    assert.deepEqual(a.climb[0],a.hang[0]);
+    assert.deepEqual(a.climb.at(-1),a.rise.at(-1));
+    assert.deepEqual(a.touchdown.at(-1),a.run[4]);
+    for (const action of ['pushOff','touchdown','rise','fall','climb','wounded','parry','fallDeath']) {
       const unique=new Set(a[action].map(r=>r.slice(0,4).join()));
       assert.equal(unique.size,a[action].length,set+'/'+action);
     }
@@ -85,10 +90,10 @@ test('simultaneous combat captions occupy separate positions, including near the
   }
 });
 
-test('deduplicated atlas rectangles have at least a one-pixel gutter', () => {
+for (const [sheet,,sets] of sheets) test(sheet+' rectangles have at least a one-pixel gutter', () => {
   const atlas = readTable('atlas.js','ATLAS');
   const rects = new Map();
-  for (const set of Object.values(atlas)) for (const frames of Object.values(set)) {
+  for (const set of sets) for (const frames of Object.values(atlas[set])) {
     for (const r of frames) rects.set(r.slice(0,4).join(),r);
   }
   const sorted = [...rects.values()].sort((a,b)=>a[1]-b[1]);

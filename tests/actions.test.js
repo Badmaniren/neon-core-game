@@ -219,3 +219,32 @@ test('a diagonal stick run stays on a platform until down is deliberate', () => 
   move(50,25);
   assert.equal(g.input.y, 0);
 });
+
+test('a late counter waits for guard recovery, cannot cancel the guard or replay early input',()=>{
+  for (const timing of ['together','early','late','pause','roll']) {
+    const g=game(.89);
+    const {player:p,input,WORLD:w,Physics:{STEP}}=g;
+    const e=g.createEnemyObj('stalker',p.x+50,w.FLOOR_Y,1,500);
+    w.enemies.push(e);
+    Object.assign(e,{timer:.19,state:'windup'});
+    input.parryPressed=true;
+    let attacks=0,parried=false,queued=false;
+    for(let n=0;n<94;n++){
+      if (timing==='together' && n===0 || timing==='early' && n===8) input.atkPressed=true;
+      if (!queued && p.parryWindow>0 && p.parryWindow<.07 && !['together','early'].includes(timing)) {
+        queued=true;
+        input.atkPressed=true;
+      }
+      const was=p.atkTimer>0;
+      g.update(STEP);
+      parried ||= e.state==='stunned';
+      if (p.atkTimer>0 && !was) attacks++;
+      if (p.parryWindow>0) assert.equal(p.atkTimer,0);
+      if (input.attackBuffer>0 && timing==='pause') {g.pauseGame(true);g.pauseGame(false);}
+      if (input.attackBuffer>0 && timing==='roll') input.dashPressed=true;
+    }
+    assert.ok(parried);
+    assert.equal(attacks,timing==='late'?1:0,timing);
+    if (timing==='late') assert.ok(e.hp<500);
+  }
+});

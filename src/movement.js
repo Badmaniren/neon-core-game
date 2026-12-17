@@ -6,6 +6,7 @@ const Motion = (() => {
   const plant = 21 * Physics.STEP;
   const strideOut = 10 * Physics.STEP;
   const pushOff = 12 * Physics.STEP;
+  const touchdown = Math.PI*2/3;
   const skid = 19 * Physics.STEP;
   const brace = 17 * Physics.STEP;
   const ease = t => t*t*(3-2*t);
@@ -45,7 +46,7 @@ const Motion = (() => {
     const t = 1 - (p.dashTimer - dt/2)/p.dashDuration;
     p.vx = p.facing * speedAt(t, p.rollEntry, p.recoveryRoll);
     if (p.dashTimer > .075) input.jumpBuffer = input.attackBuffer = 0;
-    else if (input.atkPressed) input.attackBuffer = .115;
+    else if (input.atkPressed) input.attackBuffer = ATTACK_BUFFER;
     input.atkPressed = false;
   }
 
@@ -137,6 +138,7 @@ const Motion = (() => {
       } else if (Math.abs(p.vx) > 100) {
         p.stepPhase = 0;
         p.lastStepSign = 1;
+        p.runLanding = speed>=320 && p.vx*p.facing>=160;
       }
     }
     if (speed > 450) {
@@ -157,5 +159,5 @@ const Motion = (() => {
       });
     }
   }
-  return {drive,cooldown,plant,skid,brace,strideOut,pushOff,start,propel,tick,steer,land,plantFoot};
+  return {drive,cooldown,plant,skid,brace,strideOut,pushOff,touchdown,start,propel,tick,steer,land,plantFoot};
 })();

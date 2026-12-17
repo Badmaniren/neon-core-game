@@ -104,7 +104,7 @@ function actor(kind,action,t,gear='greatsword',disarmed=false) {
   const heavy=kind==='warden'||kind==='boss';
   if (hero && !spinning) {
     q.tucked = q.y > -19;
-    if (gear==='hammer' && ['idle','pushOff','run','land','skid'].includes(action)) q.hand[1]-=4;
+    if (gear==='hammer' && ['idle','pushOff','run','land','skid','touchdown'].includes(action)) q.hand[1]-=4;
   }
   const m=f.plate, a=f.accent;
   if (kind==='boss' && action!=='run') {
@@ -147,7 +147,7 @@ function actor(kind,action,t,gear='greatsword',disarmed=false) {
   collar.path(c[4],-9,-5,0,-2,8,-3);
   collar.line(c[2],-4,0,4,1);
   if(heavy) collar.path(a[4],-9,-2,3,5,10,-1);
-  if (q.hidden && (action==='hang'||action==='wall'||action==='brace')) {
+  if (q.hidden && (action==='hang'||action==='wall'||action==='brace'||action==='climb')) {
     // Sheathed behind the body, leaving both hands free.
     s.line(x-13,y+10,x-19,y+30,ink,4);
     s.line(x-13,y+10,x-19,y+30,a[2],2);

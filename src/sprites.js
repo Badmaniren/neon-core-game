@@ -1,7 +1,6 @@
 // The atlas contains complete poses. Each frame is trimmed around a pivot
 // between the feet. Simulation boxes and visual extents are independent.
 const Actors = (() => {
-  const sheet = Assets.images.actors;
   // Repainting one shared canvas after every draw forces pending sprite
   // copies to flush. Keep a small FIFO of trimmed atlas masks instead.
   const masks = new Map();
@@ -17,9 +16,9 @@ const Actors = (() => {
     return frames[ONE_SHOTS.has(action) ? round(t*(frames.length-1)) : min(frames.length-1,floor(t*frames.length))];
   }
 
-  function silhouette(rect, tint) {
+  function silhouette(sheet, rect, tint) {
     const [x,y,w,h] = rect;
-    const key=x+','+y+tint;
+    const key=(sheet===Assets.images.actors?'hero':'foe')+x+','+y+tint;
     if (masks.has(key)) return masks.get(key);
     let flash;
     if (masks.size===MASK_LIMIT) {
@@ -40,19 +39,19 @@ const Actors = (() => {
     return flash;
   }
 
-  function paint(rect, tint, evading = false) {
+  function paint(rect, tint, evading = false, sheet = Assets.images.actors) {
     const [x,y,w,h,ox,oy] = rect;
     if (evading) {
       // One-pixel rim is visible during the dodge only. No strobe or
       // full-body flash, including when the roll ends against a wall.
-      const flash=silhouette(rect,'#a1edffdc');
+      const flash=silhouette(sheet,rect,'#a1edffdc');
       ctx.drawImage(flash,0,0,w,h,-ox-1,-oy,w,h);
       ctx.drawImage(flash,0,0,w,h,-ox+1,-oy,w,h);
       ctx.drawImage(flash,0,0,w,h,-ox,-oy-1,w,h);
     }
     ctx.drawImage(sheet, x,y,w,h, -ox,-oy,w,h);
     if (tint) {
-      const flash=silhouette(rect,tint);
+      const flash=silhouette(sheet,rect,tint);
       ctx.drawImage(flash,0,0,w,h,-ox,-oy,w,h);
     }
   }
@@ -130,6 +129,7 @@ const Actors = (() => {
     if (p.parryWindow > 0) return ['parry', 1-p.parryWindow/PARRY_DURATION];
     if (p.invuln > .57) return ['wounded',(.7-p.invuln)/.13];
     if (p.offBalanceTimer > 0 || p.atkTimer > 0) return ['stun',wrap(time*2)];
+    if (p.climbing) return ['climb',1+p.vy/Physics.CLIMB_SPEED];
     if (p.isWallFlipping) return ['flip',p.flipAngle/tau];
     if (!p.grounded) {
       if (p.wallDir && p.wallDir === Math.sign(input.x) && p.vy > 0 && p.grabCooldown <= 0) return ['wall',wrap(time*2)];
@@ -142,6 +142,7 @@ const Actors = (() => {
     }
     if (p.skidTimer > 0) return ['skid',1-p.skidTimer/Motion.skid];
     if (p.landing > 0) return ['land',1-p.landing/p.landDuration];
+    if (p.runLanding) return ['touchdown',p.stepPhase/Motion.touchdown];
     if (p.pushOff > 0) return ['pushOff',1-p.pushOff/Motion.pushOff];
     if (Math.abs(p.vx) > 18) return ['run', wrap(p.stepPhase/tau)];
     return ['idle',wrap(time*.82)];
@@ -260,7 +261,8 @@ const Actors = (() => {
     if (ghost) ctx.globalAlpha = .92;
     const tell = action === 'windup';
     // Keep the outline and the boss windup legible through hit-stop.
-    paint(rect, tell && phase > .77 ? '#ff80206e' : e.flashTimer > .052 ? '#ffefd981' : '');
+    const tint=tell && phase > .77 ? '#ff80206e' : e.flashTimer > .052 ? '#ffefd981' : '';
+    paint(rect,tint,false,Assets.images.foes);
     if (e.state === 'strike' || e.state === 'recover' && phase < .5) {
       if (ghost) {
         ctx.fillStyle='#bcf8ff';
