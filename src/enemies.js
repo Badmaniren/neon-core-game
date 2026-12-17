@@ -174,7 +174,13 @@ function updateEnemy(e, dt, px, py) {
     if (e.timer<=0) e.state='chase';
   } else if (active) {
     const stop = style.range - 20;
-    drop = followTarget(e, style, px, player.y + player.h, stop, dt);
+    // At a two-way crossing, changing levels while the player is still
+    // airborne can make both fighters swap floors indefinitely. Track X
+    // throughout the jump, then follow the surface the player landed on.
+    // Knockback clears grounded while the feet still touch the floor.
+    const feet=player.y+player.h;
+    const level=player.grounded || feet>=WORLD.FLOOR_Y ? feet : e.y+e.h;
+    drop = followTarget(e, style, px, level, stop, dt);
     if (Math.abs(dx) <= stop + 3 && Math.abs(dy) < 46 && e.atkCooldown <= 0 &&
         !e.disarmed && (e.grounded || e.type === 'wraith')) {
       e.facing = dx >= 0 ? 1 : -1;

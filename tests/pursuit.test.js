@@ -47,6 +47,20 @@ test('an enemy does not jump at a disconnected ledge when the player jumps on th
   assert.equal(p.hp,100-e.dmg);
 });
 
+test('a pursuer waits for the jumping player instead of repeatedly exchanging floors', () => {
+  for (const [from,to] of [[435,335],[335,435]]) {
+    const {w,p,e,tick}=scene('stalker',550,from);
+    w.platforms.push({x:460,y:335,w:192,h:22,type:'plat'});
+    Object.assign(p,{x:528,y:to-p.h-3,grounded:false,vy:from>to ? -125 : -530});
+    tick();
+    assert.ok(e.grounded && e.y+e.h===from,'must not swap tiers under an airborne target');
+    Object.assign(p,{grounded:true,y:to-p.h,vy:0});
+    for (let n=0;n<200 && p.hp===100;n++) tick();
+    assert.equal(p.hp,100-e.dmg);
+    assert.equal(e.y+e.h,to);
+  }
+});
+
 test('an alerted enemy loses sight behind stone and can resume the chase', () => {
   const {g,p,w,e,tick}=scene('warden',610);
   w.platforms.push({x:672,y:285,w:48,h:150,type:'wall'});

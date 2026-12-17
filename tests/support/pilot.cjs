@@ -1,6 +1,6 @@
 // A deterministic player for the full-run test. Observe once per 100 ms,
 // send ordinary key events, never move actors or resolve combat here.
-module.exports = function pilot({player: p, WORLD: world, document, attackReach}, send) {
+module.exports = function pilot({player: p, WORLD: world, document, attackReach}, send, {takeRelics=true}={}) {
   const held = new Set();
   let time = 0, lastJump = -10, lastAttack = -10, reading = 0;
   const hold = (code, state) => {
@@ -35,7 +35,7 @@ module.exports = function pilot({player: p, WORLD: world, document, attackReach}
     }
     const altar = world.shrine;
     const passing = Math.abs(altar.x - x) < 80 || (x < altar.x && target.x > altar.x + 70);
-    if (!altar.used && nearest > 111 && (passing || !world.enemies.length)) target = altar;
+    if (takeRelics && !altar.used && nearest > 111 && (passing || !world.enemies.length)) target = altar;
     const dx = target.x + (target.w || 0)/2 - x;
     const dy = target.y + (target.h || 0) - feet;
     const dist = Math.abs(dx);
@@ -55,7 +55,7 @@ module.exports = function pilot({player: p, WORLD: world, document, attackReach}
     hold('KeyJ', attack);
     hold('KeyK', prepare && target.timer < .23 && p.parryCd <= 0);
     hold('KeyL', p.knockdown && p.dashCd <= 0);
-    hold('KeyE', (!altar.used && Math.hypot(altar.x - x, altar.y - feet) < 65) ||
+    hold('KeyE', (takeRelics && !altar.used && Math.hypot(altar.x - x, altar.y - feet) < 65) ||
       (!world.enemies.length && Math.hypot(world.portal.x - x, world.portal.y - feet) < 70));
   };
 };

@@ -189,6 +189,7 @@ window.generateRoom = function(num, player, random = Math.random) {
     const lane = (start, end) => {
       const count = Math.floor((end - start) / 350);
       const spacing = (end - start) / count;
+      let columnEnd=0;
       for (let i = 0; i < count; i++) {
         let pattern = Math.floor(random() * 3);
         if (pattern === last && repeats >= 2) pattern = (pattern + 1 + Math.floor(random() * 2)) % 3;
@@ -197,7 +198,10 @@ window.generateRoom = function(num, player, random = Math.random) {
         const x = Math.floor(start + i * spacing + random() * (spacing - 350));
         // Mirroring whole sections keeps the gaps, supports and spawns paired.
         // Always leave the first section facing away from the entrance.
-        const mirrored = num > 1 && (start !== 300 || i > 0) && random() < .5;
+        let mirrored = num > 1 && (start !== 300 || i > 0) && random() < .5;
+        // Two inward-facing columns can trap a roll in a 94 px pocket.
+        // Flip the whole second section to fit the body and braking path.
+        if (pattern===1 && x+32-columnEnd<200) mirrored=true;
         const place = (dx, width = 0) => x + (mirrored ? 320 - dx - width : dx);
         const enemy = (dx, height) => {
           const e = createEnemyObj(randomType(random), 0, fy - height, num);
@@ -215,7 +219,9 @@ window.generateRoom = function(num, player, random = Math.random) {
           else enemy(80, stepHeight);
           barrel(20, 0);
         } else if (pattern === 1) {
-          W.platforms.push({ x: place(32, 48), y: fy - columnHeight, w: 48, h: columnHeight, type: 'wall' });
+          const wallX=place(32,48);
+          W.platforms.push({ x: wallX, y: fy - columnHeight, w: 48, h: columnHeight, type: 'wall' });
+          columnEnd=wallX+48;
           ledge(144, stepHeight, 176);
           enemy(205, stepHeight);
           barrel(165, stepHeight);
