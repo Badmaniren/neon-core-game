@@ -1,11 +1,13 @@
 // All windows are measured in simulation seconds. The renderer reads the
 // same windup timer and reach that the damage check uses.
 const ENEMY_STYLE = {
-  stalker: { scale: .85, speed: 155, range: 62, windup: 0.42, lunge: 225, cooldown: 0.85, sight: 250 },
-  wraith:  { scale: .94, speed: 178, range: 62, windup: 0.46, lunge: 270, cooldown: 1.00, sight: 255 },
-  warden:  { scale: .94, speed: 105, range: 76, windup: 0.55, lunge: 180, cooldown: 1.25, sight: 240 },
-  boss:    { scale: 1.32, speed: 145, range: 94, windup: 0.65, lunge: 260, cooldown: 1.10, sight: 450 }
+  stalker: { scale: .85, speed: 155, range: 62, windup: .42, lunge: 225, recover: .16, cooldown: .85, sight: 250 },
+  wraith:  { scale: .94, speed: 178, range: 62, windup: .46, lunge: 270, recover: .20, cooldown: 1, sight: 255 },
+  warden:  { scale: .94, speed: 105, range: 76, windup: .55, lunge: 180, recover: .26, cooldown: 1.25, sight: 240 },
+  boss:    { scale: 1.32, speed: 145, range: 94, windup: .65, lunge: 260, recover: .36, cooldown: 1.10, sight: 450 }
 };
+const ENEMY_CONTACT = .10;
+const SLAM_OFFSET = Math.round(64 * ENEMY_STYLE.boss.scale);
 
 function tickWounds(e, dt) {
   if (e.bleedTimer <= 0 && !e.gutsSpilled) return;
@@ -42,38 +44,59 @@ function enemyStrike(e, style, dx, dy, visible) {
   }
 }
 
-// The first half of the swing can be parried. Only after that window does
-// the maul reach the floor. The crest travels in the committed direction.
-function bossSlam(e, cx, style) {
-  if (e.y + e.h < WORLD.FLOOR_Y - 6) return;
-  const x = cx + e.facing * Math.round(64 * style.scale);
+// Don't promise a floor wave on a balcony or beyond the arena wall. A
+// lunge or knockback can cancel a preview but cannot add an unannounced wave.
+function canSlam(e, cx) {
   const y = WORLD.FLOOR_Y - 6;
-  if (!hasLineOfSight(cx,y,x,y)) return;
+  return e.y+e.h>=y && hasLineOfSight(cx,y,cx+e.facing*SLAM_OFFSET,y);
+}
+
+function bossSlam(e, cx) {
+  if (e.waveReady===false || !canSlam(e,cx)) return;
+  const x = cx + e.facing * SLAM_OFFSET;
+  const y = WORLD.FLOOR_Y - 6;
   cam.shake = 10;
   sfx.thunder();
   spawnParticles(x, y, '#ffa743', 15, 190, 450);
   WORLD.shockwaves.push({ x, vx:e.facing*360, life:1.1 });
 }
 
-// Follow one reachable step at a time. Head for the overlapping part
-// of the next ledge instead of walking into the column below the target.
+// The rooms have at most two tiers. Use the shared span for BOTH jumps.
+// Aiming at the player's feet in midair overshoots the intermediate ledge.
+function stepPoint(e, tx, feet) {
+  const here=e.y+e.h, cx=e.x+e.w/2;
+  let target, support;
+  for (const p of WORLD.platforms) {
+    if (p.type!=='plat') continue;
+    if (Math.abs(p.y-feet)<=6 && tx>=p.x-14 && tx<=p.x+p.w+14) target=p;
+    if (p.y===here && e.x+e.w>p.x && e.x<p.x+p.w) support=p;
+  }
+  if (!target) return null;
+  const margin=e.w/2+4;
+  for (const p of WORLD.platforms) {
+    const step=here-p.y;
+    if (p.type!=='plat' || step<20 || step>Physics.STEP_HEIGHT+1 ||
+        p.y<target.y || p.y-target.y>Physics.STEP_HEIGHT+1) continue;
+    const left=Math.max(p.x,target.x,support ? support.x : 0)+margin;
+    const right=Math.min(p.x+p.w,target.x+target.w,support ? support.x+support.w : WORLD.roomWidth)-margin;
+    if (left>right) continue;
+    const x=Math.max(left,Math.min(right,tx));
+    if (hasLineOfSight(cx,here-1,x,here-1)) return x;
+  }
+  return null;
+}
+
 function followTarget(e, style, tx, feet, stop, dt) {
   const cx = e.x + e.w / 2;
   const rise = e.y + e.h - feet;
   let goal = tx;
   const flying = e.type === 'wraith';
-  if (!flying && e.grounded && rise > 66 && !e.legBroken) {
-    let distance = Infinity;
-    for (const p of WORLD.platforms) {
-      const step = e.y + e.h - p.y;
-      if (p.type !== 'plat' || step < 20 || step > Physics.STEP_HEIGHT + 1) continue;
-      const point = Math.max(p.x + e.w / 2, Math.min(p.x + p.w - e.w / 2, tx));
-      const cost = Math.abs(cx - point) + Math.abs(point - tx);
-      if (cost >= distance || cost > 350 || !hasLineOfSight(cx, e.y + 10, point, p.y - 10)) continue;
-      distance = cost;
-      goal = point;
-    }
-    if (Number.isFinite(distance) && Math.abs(goal - cx) < 24) {
+  if (e.landingX!=null) goal=e.landingX;
+  else if (!flying && e.grounded && rise > 66 && !e.legBroken) {
+    const point=stepPoint(e,tx,feet);
+    if (point!==null) goal=point;
+    if (point!==null && Math.abs(goal-cx)<21) {
+      e.landingX=goal;
       e.vy = -Physics.JUMP_SPEED;
       e.grounded = false;
     }
@@ -81,9 +104,23 @@ function followTarget(e, style, tx, feet, stop, dt) {
   const dx = goal - cx;
   if (Math.abs(dx) > 1) e.facing = Math.sign(dx);
   const speed = (e.legBroken ? 46 : style.speed) * (e.chilled>0 ? .5 : 1);
-  const desired = Math.abs(dx) > (Math.abs(rise) > 60 ? 5 : stop) ? e.facing * speed : 0;
+  const desired = Math.abs(dx) > (e.landingX!=null || Math.abs(rise)>60 ? 5 : stop) ? e.facing * speed : 0;
   e.vx = Physics.approach(e.vx, desired, speed * 9 * dt);
-  return !flying && rise < -65 && Math.abs(dx) < 150;
+  return !flying && e.landingX==null && rise < -65 && Math.abs(dx) < 150;
+}
+
+// Plant the rear foot when crowded. Never turn a committed swing, retreat
+// off a ledge, or move the player. The final downswing stays planted.
+function loadStrike(e, dx, dy, dt) {
+  e.vx *= Math.exp(-14*dt);
+  const gap=dx*e.facing;
+  const crowd=(player.w+e.w)*.55-gap;
+  if (e.timer<.12 || gap<0 || crowd<=0 || Math.abs(dy)>40 || e.legBroken) return;
+  const rear=e.x+e.w/2-e.facing*(e.w/2+3);
+  const floor=e.y+e.h;
+  if (e.type!=='wraith' && (!e.grounded || !WORLD.platforms.some(
+    p=>p.y===floor && rear>=p.x && rear<=p.x+p.w))) return;
+  e.vx = -e.facing*Math.min(94,crowd/dt);
 }
 
 function updateEnemy(e, dt, px, py) {
@@ -97,7 +134,6 @@ function updateEnemy(e, dt, px, py) {
   e.alert = active;
   e.flashTimer = Math.max(0, e.flashTimer - dt);
   e.atkCooldown = Math.max(0, e.atkCooldown - dt);
-  const previousTimer = e.timer;
   e.timer -= dt;
   if (e.state === 'stunned' || e.state === 'stagger') {
     e.vx *= Math.exp(-5.5 * dt);
@@ -114,24 +150,28 @@ function updateEnemy(e, dt, px, py) {
       addFloatText(cx, e.y - 16, 'Снова в строю', '#ffbe42');
     }
   } else if (e.state === 'windup') {
-    e.vx *= Math.exp(-14 * dt);
+    loadStrike(e,dx,dy,dt);
     if (e.timer <= 0) {
       e.state = 'strike';
-      e.timer = 0.20;
+      e.timer = ENEMY_CONTACT;
       e.connected = false;
       e.vx = e.facing * (e.legBroken ? 80 : style.lunge);
       enemyStrike(e, style, dx, dy, visible);
     }
   } else if (e.state === 'strike') {
-    if (e.timer > 0.10) enemyStrike(e, style, dx, dy, visible);
+    if (e.timer > 1e-8) enemyStrike(e, style, dx, dy, visible);
     else {
-      if (e.type === 'boss' && previousTimer > .10) bossSlam(e,cx,style);
+      if (e.type === 'boss') bossSlam(e,cx);
+      // Recover in the committed direction. Keep the original attack
+      // cadence by counting recovery as part of the cooldown.
+      e.state = 'recover';
+      e.timer = style.recover;
+      e.atkCooldown = style.cooldown + ENEMY_CONTACT;
       e.vx *= Math.exp(-18 * dt);
     }
-    if (e.timer <= 0) {
-      e.state = 'chase';
-      e.atkCooldown = style.cooldown;
-    }
+  } else if (e.state === 'recover') {
+    e.vx *= Math.exp(-18 * dt);
+    if (e.timer<=0) e.state='chase';
   } else if (active) {
     const stop = style.range - 20;
     drop = followTarget(e, style, px, player.y + player.h, stop, dt);
@@ -139,6 +179,8 @@ function updateEnemy(e, dt, px, py) {
         !e.disarmed && (e.grounded || e.type === 'wraith')) {
       e.facing = dx >= 0 ? 1 : -1;
       e.state = 'windup';
+      if (e.type==='boss') e.waveReady=canSlam(e,cx);
+      if (e.type==='wraith') e.attackY=player.y-4;
       sfx.warning(e.type === 'boss');
       // Snapshot the windup once. Thawing cannot shorten a visible cue.
       e.timer = e.atkDuration = style.windup + (e.chilled>0 ? .18 : 0);
@@ -148,17 +190,19 @@ function updateEnemy(e, dt, px, py) {
   }
   const oldX = e.x;
   const step = e.vx * dt;
-  const travel = e.state === 'strike' || (active && e.state === 'chase' && !e.disarmed)
+  const travel = e.state === 'windup' || e.state === 'strike' || e.state === 'recover' || (active && e.state === 'chase' && !e.disarmed)
     ? lungeDistance(e, player, step) : step;
   if (Physics.moveX(e, travel, WORLD.platforms) || step !== travel) e.vx = 0;
   e.stepPhase += Math.abs(oldX - e.x) * Physics.STRIDE_PHASE / style.scale;
   if (e.type === 'wraith') {
-    const target = active ? player.y - 4 : e.restY;
+    const committed=e.state==='windup' || e.state==='strike' || e.state==='recover';
+    const target = committed ? (e.attackY ?? e.y) : active ? player.y-4 : e.restY;
     const targetY = Math.min(WORLD.FLOOR_Y - e.h - 10, target);
     Physics.moveY(e, (targetY - e.y) * dt * 3.8, WORLD.platforms, true);
   } else {
     e.vy = Math.min(800, e.vy + GRAVITY * dt);
     e.grounded = !!Physics.moveY(e, e.vy * dt, WORLD.platforms, drop);
+    if (e.grounded) e.landingX=null;
   }
 }
 

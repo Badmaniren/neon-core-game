@@ -191,7 +191,8 @@ const Actors = (() => {
   function enemyPose(e) {
     const t = simulationTime + e.stepPhase / tau;
     if (e.state === 'windup') return ['windup',1-e.timer/e.atkDuration];
-    if (e.state === 'strike') return ['strike',1-e.timer/.2];
+    if (e.state === 'strike') return ['strike',.30*(1-e.timer/ENEMY_CONTACT)];
+    if (e.state === 'recover') return ['strike',1-.6*e.timer/ENEMY_STYLE[e.type].recover];
     if (e.state === 'stunned') return ['stun',wrap(t)];
     if (e.state === 'stagger') return ['wounded',1-e.timer/(e.staggerDuration || .25)];
     if (e.legBroken) return ['crawl',wrap(t*2)];
@@ -202,7 +203,7 @@ const Actors = (() => {
   }
 
   function warnSlam(direction, phase) {
-    const first = Math.round(64 * ENEMY_STYLE.boss.scale);
+    const first = SLAM_OFFSET;
     ctx.save();
     ctx.scale(direction,1);
     // Small travelling chevrons preview the dangerous side of the floor.
@@ -233,7 +234,7 @@ const Actors = (() => {
     if (!ghost) clipWalls(x,feet);
     ctx.translate(x,feet);
     if (boss) {
-      if (action==='windup' && feet >= WORLD.FLOOR_Y-6) warnSlam(e.facing,phase);
+      if (action==='windup' && e.waveReady!==false && canSlam(e,x)) warnSlam(e.facing,phase);
       ctx.strokeStyle = '#ffa33a88';
       ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.arc(0,-71,41,0,tau); ctx.stroke();
@@ -247,8 +248,13 @@ const Actors = (() => {
     const tell = action === 'windup';
     // Keep the outline and the boss windup legible through hit-stop.
     paint(rect, tell && phase > .77 ? '#ff80206e' : e.flashTimer > .052 ? '#ffefd981' : '');
-    if (action === 'strike' && phase < .66) {
-      slash(rect,'#ff8840',ENEMY_STYLE[e.type].range/scale,1,1-phase);
+    if (e.state === 'strike' || e.state === 'recover' && phase < .5) {
+      if (ghost) {
+        ctx.fillStyle='#bcf8ff';
+        ctx.globalAlpha=.78*(1-phase*1.9);
+        ctx.fillRect(rect[6]-32,rect[7]-1,37,2);
+        ctx.fillRect(rect[6]-42,rect[7]+3,20,1);
+      } else slash(rect,'#ff8840',ENEMY_STYLE[e.type].range/scale,1,Math.max(0,1-phase*2));
     }
     ctx.restore();
   }

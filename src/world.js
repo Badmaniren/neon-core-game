@@ -260,7 +260,7 @@ function createEnemyObj(type, x, groundY, level, customHp = null) {
     type,
     x, y: groundY - h, w, h,
     restY: groundY - h - 12,
-    grounded: !isWraith, alert: false, connected: false, weapon: null,
+    grounded: !isWraith, alert: false, connected: false, weapon: null, landingX: null,
     vx: 0, vy: 0,
     hp: maxHp, maxHp,
     dmg: Math.round((isBoss ? 32 : (isWarden ? 24 : 15)) * (1 + (level - 1) * 0.18)),

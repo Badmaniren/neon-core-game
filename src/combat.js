@@ -369,6 +369,7 @@ function applyAnatomyDamage(e, dmg, knockVx, isCrit, weaponKind) {
   e.alert = true;
   e.vx = e.type === 'boss' ? knockVx * 0.35 : knockVx;
   e.vy = weaponKind === 'hammer' ? -220 : (e.type === 'boss' ? -50 : -125);
+  e.landingX = null;
   e.flashTimer = 0.11;
   if (e.state !== 'stunned' && e.type !== 'boss') {
     e.state = 'stagger';

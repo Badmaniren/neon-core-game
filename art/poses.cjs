@@ -258,19 +258,58 @@ function pose(kind, action, t, gear) {
       Object.assign(q, { y:-28, lean:3, pitch:.33, front:[10,-8], back:[-9,-6],
         hand:[14,-38], other:[14,-33], angle:1.51, wind:.79 });
       break;
-    case 'windup':
+    case 'windup': {
+      // Show the loaded weapon long enough to read it. The last frame
+      // starts the cut while the tell is still up. A wraith draws straight
+      // back for a level thrust instead of lifting its blade like an axe.
+      if (!t) return pose(kind,'idle',0,gear);
+      const load=keyframes(spectral ? [
+        [0,0,-30,4,11,-30,-.54,0],
+        [.44,-5,-31,1,-6,-40,-.19,-.12],
+        [.82,-8,-32,2,-10,-38,-.03,.02],
+        [1,-2,-31,9,7,-38,-.03,.08]
+      ] : light ? [
+        [0,0,-26,6,9,-24,.59,.16],
+        [.36,-3,-18,8,9,-24,-.1,.28],
+        [.65,-6,-20,3,-5,-46,-1.94,-.2],
+        [.85,-6,-20,3,-9,-49,-2.46,-.18],
+        [1,0,-23,8,14,-49,-.9,.12]
+      ] : [
+        [0,0,-26,1,13,-31,-1.26,0],
+        [.36,-4,-22,-2,0,-43,-1.83,-.1],
+        [.7,-7,-21,-3,-10,-54,-2.67,-.18],
+        [.86,-6,-22,-2,-8,-55,-2.58,-.13],
+        [1,-1,-25,5,11,-53,-1.09,.08]
+      ],t);
+      const [x,y,lean,hx,hy,angle,pitch]=load;
+      const other=heavy ? [hx-9*cos(angle),hy-9*sin(angle)] : [17,-37];
+      Object.assign(q,{x,y,lean,hand:[hx,hy],angle,pitch,other,lift:0,wind:.22+.5*t,
+        back:[-11-6*Math.min(t*3,1),-1],front:[10+6*t,-1]});
+      break;
+    }
     case 'strike': {
-      const charging = action === 'windup';
-      const k = charging ? t : 1-t;
-      q.x = charging ? -4*t : 6*k;
+      const k=1-t;
+      q.x = 6*k;
       q.y = -25 + k*4;
-      q.lean = charging ? 1-4*t : 2+7*k;
+      q.lean = 2+7*k;
       q.front = [14, -1]; q.back = [-15,-1];
-      q.lift = 0; q.wind = k*.75; q.pitch = charging ? -.12*t : .26*k;
-      q.hand = charging ? [mix(11,-10,t), mix(-29,-54,t)] : [13+k*13,-27-k*5];
-      q.other = charging ? [17,-39] : [12,-24];
-      q.angle = charging ? mix(heavy ? -1.26 : .2,-2.63,t) : mix(-.12,heavy ? .12 : .49,t);
-      if (kind === 'boss' && !charging) {
+      q.lift = 0; q.wind = k*.75; q.pitch = .26*k;
+      q.hand = [13+k*13,-27-k*5];
+      q.other = [12,-24];
+      q.angle = mix(-.12,.49,t);
+      if (spectral) {
+        const [x,lean,hx,hy,angle]=keyframes([
+          [0,5,10,28,-38,-.03],[.22,7,11,31,-38,-.03],
+          [.43,6,9,26,-38,.04],[.72,2,4,14,-30,.27],[1,0,4,11,-30,-.54]
+        ],t);
+        Object.assign(q,{x,y:-30,lean,hand:[hx,hy],angle,other:[7,-42],pitch:.15*k});
+      } else if (kind==='warden') {
+        const [x,y,lean,hx,hy,angle]=keyframes([
+          [0,5,-22,9,25,-32,-.12],[.23,7,-20,10,25,-29,.07],
+          [.45,6,-17,9,22,-28,.11],[.69,4,-19,6,19,-28,0],[1,0,-26,1,13,-31,-1.26]
+        ],t);
+        Object.assign(q,{x,y,lean,hand:[hx,hy],angle,other:[hx-10*cos(angle),hy-10*sin(angle)]});
+      } else if (kind === 'boss') {
         // The lower edge of the maul touches the ground in the middle
         // two frames. Its centre is 64 local pixels ahead of the feet.
         const [x,y,lean,hx,hy,angle,pitch] = keyframes([

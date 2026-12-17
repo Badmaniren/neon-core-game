@@ -264,7 +264,9 @@ async function checkRecovery(page) {
   await page.keyboard.press('j');
   assert.ok(await page.evaluate(() => !Assets.ready && simulationTime === 0 && !input.atkPressed));
   await page.unroute(file);
-  await page.tap('#btn-retry');
+  // The retry button navigates. Assets may finish before game.js has
+  // defined its clock in the replacement document.
+  await Promise.all([page.waitForEvent('load'),page.tap('#btn-retry')]);
   await page.waitForFunction(() => Assets.ready && simulationTime > 0);
   await page.tap('#btn-atk');
   await page.waitForFunction(() => player.atkCd > 0 && sfx.unavailable);
@@ -294,7 +296,12 @@ async function smoke() {
     await page.goto('http://127.0.0.1:' + server.address().port + '/index.html');
     await page.waitForFunction(() => Assets.ready && player.coyoteTimer > 0);
     assert.ok(await page.evaluate(() => ctx.getImageData(W/2, H/2, 1, 1).data[3] === 255));
-    await page.evaluate(() => { WORLD.enemies = []; });
+    await page.evaluate(() => {
+      WORLD.enemies=[];
+      // A randomly placed column can stop the test dash on its first tick.
+      // Give the gesture fixture the same clear runway as checkGestures.
+      WORLD.platforms=WORLD.platforms.slice(0,3);
+    });
     const session = await page.context().newCDPSession(page);
     const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
     const center = async (id, selector, dx = 0) => {
@@ -311,8 +318,7 @@ async function smoke() {
     await touch('touchCancel');
     await page.waitForFunction(() => !input.jumpHeld && input.x === 0);
     console.log('OK  simultaneous stick + jump, finger drift and touchCancel');
-    await page.tap('#btn-dash');
-    await page.waitForFunction(() => player.dashTimer > 0);
+    await Promise.all([page.waitForFunction(() => player.dashTimer > 0),page.tap('#btn-dash')]);
     await page.tap('#btn-pause');
     await page.locator('#pause-modal').waitFor({ state: 'visible' });
     const time = await page.evaluate(() => simulationTime);
