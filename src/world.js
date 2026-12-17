@@ -66,13 +66,33 @@ function strikeSparks(x,y,dir,kind) {
 }
 
 window.addFloatText = function(x, y, text, color = '#f5efe6', big = false) {
-  if (WORLD.floatTexts.length >= 28) WORLD.floatTexts.shift();
-  // Stack messages from the same impact instead of drawing one over another.
-  for (let i = WORLD.floatTexts.length - 1; i >= 0; i--) {
-    const other = WORLD.floatTexts[i];
-    if (Math.abs(other.x - x) < 52 && Math.abs(other.y - y) < 15) y = other.y - 16;
+  const font=big ? 'bold 14px sans-serif' : 'bold 12px sans-serif';
+  const oldFont=ctx.font;
+  ctx.font=font;
+  const width=Math.ceil(ctx.measureText?.(text).width ?? text.length*(big?10:9))+8;
+  ctx.font=oldFont;
+  // Reserve the band directly above heads for HP and the parry diamond.
+  // Measure Cyrillic captions once, then stack with the same rise speed.
+  const nearView=x>=cam.x-32 && x<=cam.x+W+32;
+  const minX=cam.x+width/2+4, maxX=cam.x+W-width/2-4;
+  const baseline=y-24;
+  const nearSide=x-cam.x<204 || x-cam.x>W-224;
+  const top=cam.y+(nearSide?69:22);
+  let chosen;
+  for (let row=0;row<9 && !chosen;row++) {
+    const py=baseline-row*18;
+    if (py<top && row>0) break;
+    for (const shift of [0,-1,1]) {
+      let px=x+shift*(width/2+37);
+      if (nearView) px=Math.max(minX,Math.min(maxX,px));
+      const busy=WORLD.floatTexts.some(other=>Math.abs(other.y-py)<17 &&
+        Math.abs(other.x-px)<(other.width+width)/2);
+      if (!busy) {chosen={x:px,y:py};break;}
+    }
   }
-  WORLD.floatTexts.push({ x, y, text, color, big, vy: -55, life: 0.9 });
+  if (!chosen) return;
+  if (WORLD.floatTexts.length >= 28) WORLD.floatTexts.shift();
+  WORLD.floatTexts.push({ ...chosen, text, color, big, font, width, vy: -50, life: .8 });
 };
 
 window.spawnLightningBolt = function(x1, y1, x2, y2) {

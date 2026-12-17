@@ -13,6 +13,7 @@ const Actors = (() => {
   function frame(set, action, phase) {
     const frames = ATLAS[set][action];
     const t = min(1,max(0,phase));
+    if (action==='run') return frames[round(t*frames.length)%frames.length];
     return frames[ONE_SHOTS.has(action) ? round(t*(frames.length-1)) : min(frames.length-1,floor(t*frames.length))];
   }
 
@@ -111,15 +112,15 @@ const Actors = (() => {
     if (p.ledgeGrab) return ['hang', wrap(time)];
     if (p.dashTimer > 0) return [p.airDash ? 'airDash' : 'roll',1-(p.dashTimer-Physics.STEP)/p.dashDuration];
     if (p.knockdown) return ['knockdown',1-p.knockdownTimer/.65];
-    if (p.invuln > .57) return ['wounded',0];
     if (p.downSmash) return ['plunge',wrap(time*4)];
     if (p.atkTimer > 0 && p.comboStep) return ['swing' + p.comboStep,swingPhase(p)];
     if (p.parryWindow > 0) return ['parry', 1-p.parryWindow/PARRY_DURATION];
+    if (p.invuln > .57) return ['wounded',(.7-p.invuln)/.13];
     if (p.offBalanceTimer > 0 || p.atkTimer > 0) return ['stun',wrap(time*2)];
     if (p.isWallFlipping) return ['flip',p.flipAngle/tau];
     if (!p.grounded) {
       if (p.wallDir && p.wallDir === Math.sign(input.x) && p.vy > 0 && p.grabCooldown <= 0) return ['wall',wrap(time*2)];
-      return [p.vy < 0 ? 'rise' : 'fall', wrap(time*2)];
+      return p.vy<0 ? ['rise',1+p.vy/Physics.JUMP_SPEED] : ['fall',p.vy/Physics.JUMP_SPEED];
     }
     if (p.wallDir === p.facing) return ['brace',1-p.wallImpact/Motion.brace];
     if (p.rollBrake > 0) {
@@ -128,6 +129,7 @@ const Actors = (() => {
     }
     if (p.skidTimer > 0) return ['skid',1-p.skidTimer/Motion.skid];
     if (p.landing > 0) return ['land',1-p.landing/p.landDuration];
+    if (p.pushOff > 0) return ['pushOff',1-p.pushOff/Motion.pushOff];
     if (Math.abs(p.vx) > 18) return ['run', wrap(p.stepPhase/tau)];
     return ['idle',wrap(time*.82)];
   }
@@ -139,6 +141,17 @@ const Actors = (() => {
     shadow(p);
     ctx.save();
     clipWalls(x,feet);
+    if (action==='plunge') {
+      // The tip leads the feet in the air, but cannot pierce the surface
+      // that will catch this strike on the next simulation tick.
+      let bottom=feet+32;
+      for (const s of WORLD.platforms) {
+        if (x>=s.x && x<=s.x+s.w && s.y>=feet && s.y<bottom) bottom=s.y;
+      }
+      ctx.beginPath();
+      ctx.rect(x-150,bottom-200,300,200);
+      ctx.clip();
+    }
     // A narrow ember trail leaves the silhouette and hand contacts clear.
     for (const echo of p.trail) {
       const alpha = echo.life/.09;
@@ -156,9 +169,6 @@ const Actors = (() => {
     if (action === 'roll' || action === 'flip' || action === 'airDash') {
       paint(rect, '',p.dodgeWindow>0);
     } else {
-      if (!p.knockdown && action !== 'land' && action !== 'brace' && Math.abs(p.squashY-1) > .03) {
-        ctx.scale(1, 1 + (p.squashY - 1) * .43);
-      }
       if (!p.dodgeWindow && p.invuln > 0 && p.invuln < .57 && sin(simulationTime*42) > 0) ctx.globalAlpha = .65;
       paint(rect,p.invuln > .62 ? '#ffc7afaa' : '',p.dodgeWindow>0);
       if (p.igniteWindow>0 && action.startsWith('swing')) RelicEffects.blade(rect,simulationTime);
@@ -183,9 +193,10 @@ const Actors = (() => {
     if (e.state === 'windup') return ['windup',1-e.timer/e.atkDuration];
     if (e.state === 'strike') return ['strike',1-e.timer/.2];
     if (e.state === 'stunned') return ['stun',wrap(t)];
-    if (e.state === 'stagger') return ['wounded',wrap(t*2)];
+    if (e.state === 'stagger') return ['wounded',1-e.timer/(e.staggerDuration || .25)];
     if (e.legBroken) return ['crawl',wrap(t*2)];
-    if (!e.grounded && e.type !== 'wraith') return [e.vy < 0 ? 'rise' : 'fall',wrap(t)];
+    if (!e.grounded && e.type !== 'wraith') return e.vy<0 ?
+      ['rise',1+e.vy/Physics.JUMP_SPEED] : ['fall',e.vy/Physics.JUMP_SPEED];
     if (Math.abs(e.vx)>15) return ['run',wrap(e.stepPhase/tau)];
     return ['idle',wrap(t*.76)];
   }
@@ -240,6 +251,14 @@ const Actors = (() => {
       slash(rect,'#ff8840',ENEMY_STYLE[e.type].range/scale,1,1-phase);
     }
     ctx.restore();
+  }
+
+  // Strike cues must stay above particles, damage numbers and cloth.
+  function signal(e) {
+    const x=round(e.x+e.w/2);
+    const boss=e.type==='boss';
+    const [action,phase]=enemyPose(e);
+    const tell=action==='windup';
     if (tell) {
       const y=round(e.y-(boss?41:23));
       const counter = parryCue(e);
@@ -285,5 +304,12 @@ const Actors = (() => {
     ctx.drawImage(Assets.images.stone,x,y,w,h,-w/2,-h/2,w,h);
     ctx.restore();
   }
-  return {knight,enemy,debris};
+  function fallen(x,feet,dir,t) {
+    ctx.save();
+    ctx.translate(round(x),round(feet));
+    ctx.scale(dir,1);
+    paint(frame('greatsword','fallDeath',t),t<.1?'#ffc7af80':'');
+    ctx.restore();
+  }
+  return {knight,enemy,signal,debris,fallen};
 })();

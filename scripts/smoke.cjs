@@ -77,6 +77,43 @@ async function checkGestures(page, touch, center) {
   console.log('OK  three fingers, run/attack/turn, jump/attack, air and ground dodge, background and return');
 }
 
+async function checkDefeat(page) {
+  for (const reducedMotion of ['no-preference','reduce']) {
+    await page.emulateMedia({reducedMotion});
+    const result=await page.evaluate(()=>{
+      enterRoom(3);
+      WORLD.enemies=[];
+      player.y-=88;
+      player.grounded=false;
+      const feet=[],draw=Actors.fallen;
+      Actors.fallen=(...args)=>{ feet.push(args[1]); draw(...args); };
+      try {
+        hurtPlayer(500,0);
+        render();
+        // Advance only the fixture, without scheduling a second rAF loop.
+        enterRoom(pendingRoom);
+        for (let i=0;i<26;i++) update(Physics.STEP);
+        render();
+        const before=feet.length;
+        input.jumpBuffer=.14;
+        update(Physics.STEP);
+        render();
+        return {before,after:feet.length,drop:feet.at(-1)-feet[0],
+          jumping:player.vy<0 && player.hp===100 && WORLD.roomIndex===1};
+      } finally {
+        Actors.fallen=draw;
+        enterRoom(1);
+      }
+    });
+    assert.equal(result.before,reducedMotion==='reduce'?0:2);
+    if (result.before) assert.equal(result.drop,88);
+    assert.equal(result.after,result.before);
+    assert.ok(result.jumping);
+  }
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  console.log('OK  airborne defeat, immediate jump after restart, reduced motion');
+}
+
 async function checkLayouts(page) {
   const screens = [[568,320], [640,360], [844,390], [932,430], [1024,768], [320,568], [390,844]];
   for (const [width, height] of screens) {
@@ -304,6 +341,7 @@ async function smoke() {
     await page.waitForFunction(() => WORLD.roomIndex === 2);
     assert.equal(await page.evaluate(() => player.relics.length), 1);
     console.log('OK  death, altar, room change with relic');
+    await checkDefeat(page);
     await page.evaluate(() => {
       enterRoom(3);
       WORLD.enemies[0].x = 310;

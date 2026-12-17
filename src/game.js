@@ -90,7 +90,7 @@ const newPlayerState = () => ({
   invuln: 0,
   stepPhase: 0,
   lastStepSign: 1,
-  squashY: 1.0,
+  pushOff: 0,
   flipAngle: 0,
   isWallFlipping: false,
   trail: []
@@ -184,8 +184,6 @@ function update(dt) {
   if (player.offBalanceTimer > 0) player.offBalanceTimer -= dt;
   player.igniteWindow = Math.max(0,player.igniteWindow-dt);
 
-  player.squashY += (1.0 - player.squashY) * Math.min(1, dt * 16);
-
   // A ledge owns movement input for the entire tick, even on release.
   if (player.ledgeGrab) {
     player.vx = 0; player.vy = 0;
@@ -247,7 +245,6 @@ function update(dt) {
       player.coyoteTimer = 0;
       player.rollBrake = player.skidTimer = player.landing = 0;
       input.jumpBuffer = 0;
-      player.squashY = 1.24;
       sfx.jump();
       spawnParticles(player.x + player.w / 2, player.y + player.h, '#9296a0', 8, 130, 200);
     } else if (player.grabCooldown <= 0 && player.wallDir !== 0 && !player.grounded) {
@@ -291,6 +288,7 @@ function update(dt) {
   const support = Physics.moveY(player, player.vy * dt, WORLD.platforms, dropping);
   player.grounded = Boolean(support);
   if (!support || Math.abs(player.vx)>110) player.landing = 0;
+  if (!support || !player.vx) player.pushOff = 0;
   if (support) {
     landOn(support.y, impactVy);
   } else if (wasGrounded && dropping) {
@@ -343,7 +341,6 @@ function update(dt) {
     }
     if (player.downSmash) {
       player.downSmash = false;
-      player.squashY = 0.62;
       cam.shake = 12;
       sfx.impact(true);
       spawnParticles(player.x + player.w / 2, surfaceY, '#e05364', 26, 350);

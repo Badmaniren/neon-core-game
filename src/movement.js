@@ -5,6 +5,7 @@ const Motion = (() => {
   const cooldown = .62;
   const plant = 21 * Physics.STEP;
   const strideOut = 10 * Physics.STEP;
+  const pushOff = 12 * Physics.STEP;
   const skid = 19 * Physics.STEP;
   const brace = 17 * Physics.STEP;
   const ease = t => t*t*(3-2*t);
@@ -30,7 +31,6 @@ const Motion = (() => {
     if (input.x) p.facing = Math.sign(input.x);
     p.rollEntry = Math.min(p.moveSpeed, Math.max(66, p.vx*p.facing));
     p.vy = recovery ? -190 : 0;
-    p.squashY = 1;
     p.rollRunOut = false;
     p.rollBrake = 0;
     p.skidTimer = 0;
@@ -73,6 +73,7 @@ const Motion = (() => {
     p.landing = Math.max(0,p.landing-dt);
     p.rollBrake = Math.max(0,p.rollBrake-dt);
     p.skidTimer = Math.max(0,p.skidTimer-dt);
+    p.pushOff = Math.max(0,p.pushOff-dt);
     if (p.dashTimer > 0) {
       p.dashTimer -= dt;
       if (p.dashTimer < 1e-8) plantFoot(p);
@@ -113,7 +114,13 @@ const Motion = (() => {
     // responds faster to a deliberate reversal than to lifting the thumb.
     const accel = p.grounded ? (reversing ? 3010 : dir ? 2140 : 2050) :
       p.isWallFlipping || p.climbing ? (dir ? 930 : 300) : (reversing ? 1760 : dir ? 1280 : 485);
+    const starting = p.grounded && dir && p.vx*dir<=0;
     p.vx = Physics.approach(p.vx, target, accel*dt);
+    if (starting && p.vx*dir>0) {
+      p.pushOff = reversing ? pushOff*.58 : pushOff;
+      p.stepPhase = 0;
+      p.lastStepSign = 1;
+    }
     if (reversing && p.vx*dir >= 0) {
       if (!p.isWallFlipping) p.facing = dir;
       p.skidTimer = 0;
@@ -122,7 +129,6 @@ const Motion = (() => {
 
   function land(p, speed) {
     const load = Math.min(1, (speed - 220)/530);
-    p.squashY = 1 - .12 - load*.2;
     // Running takes the load with the next stride. With both feet planted,
     // a steeper fall gets a deeper, longer recovery without locking input.
     if (!p.knockdown && p.dashTimer <= 0 && p.atkTimer <= 0 && p.parryWindow <= 0) {
@@ -151,5 +157,5 @@ const Motion = (() => {
       });
     }
   }
-  return {drive,cooldown,plant,skid,brace,strideOut,start,propel,tick,steer,land,plantFoot};
+  return {drive,cooldown,plant,skid,brace,strideOut,pushOff,start,propel,tick,steer,land,plantFoot};
 })();

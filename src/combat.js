@@ -3,6 +3,7 @@
 function interruptAction() {
   player.atkTimer = player.comboWindow = player.comboStep = player.parryWindow = 0;
   player.swing = null;
+  player.pushOff = 0;
   player.rollBrake = player.skidTimer = player.landing = player.offBalanceTimer = player.flipAngle = 0;
   player.downSmash = player.isWallFlipping = player.climbing = player.variableJump = false;
   player.plungeStart = 0;
@@ -83,7 +84,6 @@ function updateActions(dt) {
     player.knockdownTimer -= dt;
     if (player.knockdownTimer <= 0 && player.grounded) {
       player.knockdown = false;
-      player.squashY = 0.72;
     }
   }
 
@@ -372,7 +372,7 @@ function applyAnatomyDamage(e, dmg, knockVx, isCrit, weaponKind) {
   e.flashTimer = 0.11;
   if (e.state !== 'stunned' && e.type !== 'boss') {
     e.state = 'stagger';
-    e.timer = weaponKind === 'hammer' ? 0.42 : 0.25;
+    e.timer = e.staggerDuration = weaponKind === 'hammer' ? 0.42 : 0.25;
   }
 
   sfx.impact(weaponKind === 'hammer' || isCrit,weaponKind);

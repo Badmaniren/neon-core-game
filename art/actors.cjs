@@ -95,7 +95,8 @@ function actor(kind,action,t,gear='greatsword',disarmed=false) {
     return roll(action,t,gear,mantle,scarf);
   }
   const body=new Surface(240,210,120,155);
-  const f=families[kind], q=pose(kind,action,t);
+  const f=families[kind], q=pose(kind,action,t,gear);
+  action=q.action;
   const spinning = action==='flip'||action==='knockdown';
   const angle = action==='knockdown' ? -1.42 * Math.min(1, .27 + t*1.35) : q.rotationAngle;
   const s = spinning ? tumble(body,angle,action==='flip'?32:26) : body;
@@ -103,7 +104,7 @@ function actor(kind,action,t,gear='greatsword',disarmed=false) {
   const heavy=kind==='warden'||kind==='boss';
   if (hero && !spinning) {
     q.tucked = q.y > -19;
-    if (gear==='hammer' && ['idle','run','land','skid'].includes(action)) q.hand[1]-=4;
+    if (gear==='hammer' && ['idle','pushOff','run','land','skid'].includes(action)) q.hand[1]-=4;
   }
   const m=f.plate, a=f.accent;
   if (kind==='boss' && action!=='run') {
@@ -122,13 +123,13 @@ function actor(kind,action,t,gear='greatsword',disarmed=false) {
     leg(s,[q.x+2,q.y],q.back,f,true,kind);
   }
   if(gear==='daggers'&&!q.hidden) {
-    q.other=[x+13,y+7];
-    weapon(s,gear,q.other,q.action==='run'?-.64:-.86+q.wave*.1);
+    q.other=q.offHand || [x+13,y+7];
+    weapon(s,gear,q.other,q.offAngle ?? (q.action==='run'?-.64:-.86+q.wave*.1));
   }
   arm(s,[x+4,y+2],q.other,f,true,kind);
   const raised = (q.hand[1] < y-5 && action!=='hang') || action==='run' && !heavy && !spectral;
   if (raised) {
-    if (!q.hidden && !disarmed) weapon(s,gear,q.hand,q.angle);
+    if (!q.hidden && !disarmed) weapon(s,gear,q.hand,q.angle,q.depth);
     arm(s,[sx,sy],q.hand,f,false,kind);
   }
   if(!spectral&&q.action!=='crawl')leg(s,[q.x-3,q.y+1],q.front,f,false,kind);
@@ -153,7 +154,7 @@ function actor(kind,action,t,gear='greatsword',disarmed=false) {
     s.line(x-21,y+29,x-17,y+30,a[4]);
   }
   if(!raised) {
-    if(!q.hidden && !disarmed) weapon(s,gear,q.hand,q.angle);
+    if(!q.hidden && !disarmed) weapon(s,gear,q.hand,q.angle,q.depth);
     arm(s,[sx,sy],q.hand,f,false,kind);
   }
   if (kind!=='stalker') shoulderPlate(s,sx,sy,f,kind);
@@ -181,6 +182,7 @@ function actor(kind,action,t,gear='greatsword',disarmed=false) {
     return layer.outline(ink).trim();
   }
   const image = body.outline(ink).trim();
+  if (action==='fallDeath') image.oy=image.h-1;
   // Bake the actual tip, relative to the feet, alongside contact frames.
   // Both the hit and the painted trail will use this pose on slow displays.
   if (!disarmed && (action.startsWith('swing') || action === 'strike')) {

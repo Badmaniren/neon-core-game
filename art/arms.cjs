@@ -29,8 +29,8 @@ function blade(g, len, m, a, tooth) {
   g.dot(red[4],6,0);
 }
 
-function weapon(s,kind,hand,angle) {
-  const g=pen(s,...hand,angle);
+function weapon(s,kind,hand,angle,depth=1) {
+  const g=pen(s,...hand,angle,1,depth);
   const long=kind==='hammer'||kind==='axe'||kind==='maul';
   const m=kind==='ghost'?blue:steel;
   const a=kind==='ghost'?blue:bronze;

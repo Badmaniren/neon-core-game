@@ -138,9 +138,9 @@ class Surface {
 }
 
 // Work in a bone's local coordinate system without rotating a finished sprite.
-function pen(image, x, y, angle = 0, scale = 1) {
+function pen(image, x, y, angle = 0, scale = 1, depth = 1) {
   const c = Math.cos(angle) * scale, s = Math.sin(angle) * scale;
-  function point(dx, dy) { return [x + dx*c - dy*s, y + dy*c + dx*s]; }
+  function point(dx, dy) { return [x + dx*c*depth - dy*s, y + dy*c + dx*s*depth]; }
   function points(p) {
     const a = [];
     for (let i = 0; i < p.length; i += 2) a.push(...point(p[i], p[i+1]));

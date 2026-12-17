@@ -15,7 +15,7 @@ function keyframes(keys, time) {
 }
 
 // time, hip X, hip Y, lean, leading hand X/Y, blade angle, head pitch.
-// Contact is at 42% for each swing, matching updateActions.
+// Contact is pose 5 of 12 intervals. Each weapon reaches it at a different time.
 const SWINGS = [
   [
     [0, 0,-26, 2, 12,-27, 0.38, 0],
@@ -46,6 +46,21 @@ const SWINGS = [
   ]
 ];
 
+// Daggers stay inside the shoulders during preparation. The second
+// blade draws back on the thrust and crosses on the finisher.
+const KNIFE_SWINGS = [
+  [[0,0,-26,2,12,-27,.38,0],[.26,-4,-23,6,0,-38,-.83,.1],
+   [5/12,4,-22,9,27,-35,.04,.12],[.59,5,-20,8,23,-30,.35,.17],
+   [.78,2,-23,5,9,-27,.52,.08],[1,0,-26,2,12,-27,.38,0]],
+  [[0,0,-26,2,12,-27,.38,0],[.24,-3,-18,7,9,-18,.24,.19],
+   [5/12,4,-24,8,26,-32,-.24,.02],[.6,4,-27,5,20,-41,-1.07,-.03],
+   [.79,1,-26,3,16,-34,-.51,0],[1,0,-26,2,12,-27,.38,0]],
+  [[0,0,-26,2,12,-27,.38,0],[.22,-5,-24,4,-4,-49,-1.98,-.09],
+   [.33,0,-25,7,12,-45,-1.08,.03],[5/12,6,-21,10,29,-31,.03,.24],
+   [.56,8,-17,9,24,-23,.26,.33],[.75,3,-21,7,11,-21,.36,.16],
+   [1,0,-26,2,12,-27,.38,0]]
+];
+
 function stride(t) {
   // The planted foot moves backwards at the speed of the ground.
   const u = t % 1;
@@ -53,7 +68,7 @@ function stride(t) {
   return keyframes([[.39,-17,-1], [.6,-21,-15], [.82,7,-10], [1,17,-1]], u);
 }
 
-function pose(kind, action, t) {
+function pose(kind, action, t, gear) {
   const phase = t * TAU;
   const wave = sin(phase);
   const light = kind === 'stalker';
@@ -69,6 +84,22 @@ function pose(kind, action, t) {
   if (light) Object.assign(q, { hand: [9,-24], angle: .59, other: [22,-30] });
   if (spectral) Object.assign(q, { y:-30 + wave*3, lean: 4, angle: -.54, hand:[11,-30], other:[18,-44] });
   switch (action) {
+    case 'pushOff': {
+      // The first step covers about twelve pixels. Load the front foot,
+      // drive off the rear leg and carry the weapon past the near hip.
+      if (!t) return pose(kind,'idle',0,gear);
+      if (t===1) return pose(kind,'run',2/heroActions.run,gear);
+      const [x,y,lean,fx,bx,by,hx,hy,angle,depth,pitch,wind]=keyframes([
+        [0,0,-26,2,10,-11,-1,12,-27,3.52,-1,0,.12],
+        [.25,-1,-23,5,10,-12,-1,9,-25,3.44,-.6,.08,.26],
+        [.5,0,-21,8,8,-15,-1,5,-24,3.22,.08,.19,.48],
+        [.75,0,-23,8,5,-18,-4,0,-27,3,.64,.16,.75],
+        [1,0,-25,7,5,-20,-14,-4,-32,2.96,1,.12,.94]
+      ],t);
+      Object.assign(q,{x,y,lean,front:[fx,-1],back:[bx,by],hand:[hx,hy],
+        other:[15-7*t,-30-7*t],angle,depth,pitch,wind,lift:0});
+      break;
+    }
     case 'run':
       q.lift = cos(phase*2+.55)*2;
       q.y = -24 + q.lift;
@@ -89,6 +120,19 @@ function pose(kind, action, t) {
     case 'rise':
     case 'fall': {
       const up = action === 'rise';
+      if (kind==='guard') {
+        // Both halves share a single apex. Vertical speed selects a pose.
+        const [x,y,lean,fx,fy,bx,by,hx,hy,angle,ox,oy,pitch,wind] = keyframes([
+          [0,-2,-27,7,14,-9,-12,-2,-12,-32,2.82,20,-42,-.29,.72],
+          [.25,-2,-30,5,12,-15,-14,-6,-13,-35,2.64,19,-50,-.16,.56],
+          [.50,0,-27,4,14,-16,-15,-12,-17,-32,2.98,21,-45,-.04,.43],
+          [.74,0,-25,5,16,-11,-17,-15,-16,-36,3.42,21,-37,.19,.59],
+          [1,0,-25,3,11,-3,-16,-11,-15,-37,3.44,21,-32,.21,.68]
+        ],(t+(up?0:1))*.5);
+        Object.assign(q,{x,y,lean,front:[fx,fy],back:[bx,by],hand:[hx,hy],other:[ox,oy],
+          pitch,wind,angle,lift:0,wave:sin((up?t:1+t)*PI),phase:(up?t:1+t)*PI});
+        break;
+      }
       q.y = up ? -28 : -26;
       q.front = up ? [10,-13] : [9,-5];
       q.back = up ? [-13,-5] : [-15,-13];
@@ -133,11 +177,11 @@ function pose(kind, action, t) {
         [.16,-1,-18,7,-17,-30,3.56,22,-17,-19,-4,.39,.79],
         [.32,-4,-12,10,-19,-21,3.17,21,-5,-20,-1,.46,.69],
         [.53,-4,-16,7,-11,-24,3.33,22,-12,-18,-1,.3,.49],
-        [.74,-2,-22,4,6,-27,4.95,18,-23,-14,-1,.12,.27],
-        [1,0,-26,2,12,-27,6.66,15,-30,-11,-1,0,.12]
+        [.74,-2,-22,4,6,-27,3.05,18,-23,-14,-1,.12,.27],
+        [1,0,-26,2,12,-27,3.52,15,-30,-11,-1,0,.12]
       ],t);
       Object.assign(q,{x,y,lean,front:[11,-1],back:[back,by],pitch,lift:0,wind,
-        hand:[hx,hy],other:[off,oy],angle});
+        hand:[hx,hy],other:[off,oy],angle,depth:mix(1,-1,Math.min(1,Math.max(0,(t-.57)/.42)))});
       break;
     }
     case 'flip': {
@@ -161,23 +205,50 @@ function pose(kind, action, t) {
     case 'skid': {
       const [x,y,lean,front,back,hx,hy,angle,wind] = keyframes([
         [0,0,-23,3,14,-10,-5,-29,2.87,.97],
-        [.24,-2,-19,-4,20,-6,0,-25,3.84,.86],
-        [.52,-5,-16,-8,23,-10,7,-20,5.44,.62],
-        [.78,-3,-20,-4,16,-12,10,-24,6.43,.32],
-        [1,0,-26,2,10,-11,12,-27,6.66,.12]
+        [.24,-2,-19,-4,20,-6,-1,-25,3.33,.86],
+        [.52,-5,-16,-8,23,-10,5,-20,3.11,.62],
+        [.78,-3,-20,-4,16,-12,10,-24,3.34,.32],
+        [1,0,-26,2,10,-11,12,-27,3.52,.12]
       ], t);
       Object.assign(q, {x,y,lean,front:[front,-1],back:[back,-1],hand:[hx,hy],
-        angle,wind,other:[14,-32],pitch:.15,lift:0});
+        angle,wind,other:[14,-32],pitch:.15,lift:0,depth:mix(1,-1,Math.min(1,Math.max(0,(t-.29)/.57)))});
       break;
     }
-    case 'parry':
-      Object.assign(q, { x:-3, y:-21, lean:3, pitch:.16, front:[16,-1], back:[-13,-1],
-        hand:[14,-33], other:[17,-34], angle:-1.34, wind:.24 });
+    case 'parry': {
+      const [x,y,lean,hx,hy,angle,pitch,wind]=keyframes([
+        [0,-2,-24,1,16,-29,-.89,.08,.28],
+        [.24,-4,-20,3,18,-34,-1.31,.19,.48],
+        [.52,-5,-19,3,15,-35,-1.46,.21,.39],
+        [.76,-2,-21,5,20,-32,-1.18,.1,.26],
+        [1,0,-25,3,15,-29,-.7,.04,.16]
+      ],t);
+      Object.assign(q,{x,y,lean,hand:[hx,hy],other:[hx-2,hy+6],angle,pitch,wind,
+        front:[16,-1],back:[-13,-1],lift:0});
       break;
-    case 'wounded':
-      Object.assign(q, { x:-4, y:-21, lean:-7, pitch:-.26, front:[12,-2], back:[-11,-1],
-        hand:[-16,-24], other:[5,-30], angle:2.82, wind:.42 });
+    }
+    case 'wounded': {
+      const [x,y,lean,pitch,fx,fy,hx,hy,angle,wind]=keyframes([
+        [0,-4,-25,-9,-.34,15,-7,-18,-32,3.12,.51],
+        [.5,-6,-18,-5,-.13,12,-2,-17,-24,2.91,.34],
+        [1,-2,-22,2,.14,11,-1,-12,-27,2.98,.24]
+      ],t);
+      Object.assign(q,{x,y,lean,pitch,front:[fx,fy],back:[-11,-1],hand:[hx,hy],
+        other:[x+11,y-9],angle,wind,lift:0});
       break;
+    }
+    case 'fallDeath': {
+      // Weight transfers to the rear knee. The gauntlet catches the fall.
+      const [x,y,lean,pitch,fx,bx,hx,hy,ox,oy,wind]=keyframes([
+        [0,-3,-25,-7,-.3,10,-13,-13,-30,9,-34,.63],
+        [.26,-7,-18,-3,-.18,15,-11,-6,-14,9,-31,.55],
+        [.46,-6,-11,4,.23,12,-14,5,-7,14,-22,.42],
+        [.65,-3,-10,11,.51,13,-15,19,-5,19,-14,.31],
+        [1,-3,-9,12,.7,14,-17,20,-4,19,-8,.07]
+      ],t);
+      Object.assign(q,{x,y,lean,pitch,front:[fx,-1],back:[bx,-1],hand:[hx,hy],
+        other:[ox,oy],wind,lift:0,hidden:true});
+      break;
+    }
     case 'stun':
     case 'crawl':
       Object.assign(q, { x:-3, y:-15+wave, lean:10, pitch:.5, front:[11,-1], back:[-16,-1],
@@ -216,17 +287,43 @@ function pose(kind, action, t) {
     case 'swing1':
     case 'swing2':
     case 'swing3': {
-      const [x,y,lean,hx,hy,angle,pitch] = keyframes(SWINGS[Number(action.at(-1))-1],t);
+      const step=Number(action.at(-1))-1;
+      const tables=gear==='daggers' ? KNIFE_SWINGS : SWINGS;
+      const [x,y,lean,hx,hy,angle,pitch] = keyframes(tables[step],t);
       Object.assign(q,{ x,y,lean,hand:[hx,hy],angle,pitch,lift:0,wind:.3+.6*sin(PI*t),
         front:[11+7*sin(PI*t),-1],back:[-12,-1], other:[hx-cos(angle)*5,hy-sin(angle)*5] });
+      if (gear==='daggers') {
+        const [ox,oy,a]=keyframes([
+          [0,15,-36,-.86],[.23,18,-42,-.56],
+          [5/12,step===2?27:4,step===2?-41:-44,step===2?.44:-1.28],
+          [.58,step===2?30:11,-38,step===2?.14:-1.04],[1,15,-36,-.86]
+        ],t);
+        q.offHand=[ox,oy];
+        q.offAngle=a;
+      }
+      if (gear==='hammer') {
+        // Load the rear leg, let the head lag the hands, then sink into
+        // the follow-through. Both hands remain on the haft.
+        const [shift,sink,drag]=keyframes([
+          [0,0,0,0],[.21,-4,3,step===1?.04:-.27],
+          [5/12,0,0,0],[.56,1,3,step===1?0:-.1],
+          [.76,0,2,step===1?0:-.08],[1,0,0,0]
+        ],t);
+        q.x+=shift;
+        q.y+=sink;
+        q.angle+=drag;
+        q.hand[1]=Math.min(hy,-14-44*Math.max(0,sin(q.angle)));
+        q.other=[hx-10*cos(q.angle),q.hand[1]-10*sin(q.angle)];
+        q.back=[-15,-1];
+      }
       break;
     }
   }
   return q;
 }
 
-const heroActions = { idle:10, run:12, rise:4, fall:4, wall:3, hang:4, roll:15, plant:9, strideOut:6,
-  airDash:5, flip:16, knockdown:6, skid:8, brace:7, land:8, parry:3,
-  wounded:2, stun:4, plunge:3, swing1:13, swing2:13, swing3:13 };
+const heroActions = { idle:10, pushOff:5, run:12, rise:4, fall:4, wall:3, hang:4, roll:15, plant:9, strideOut:6,
+  airDash:5, flip:16, knockdown:6, skid:8, brace:7, land:8, parry:5,
+  wounded:3, stun:4, plunge:3, swing1:13, swing2:13, swing3:13, fallDeath:8 };
 const enemyActions = {idle:8,run:10,rise:3,fall:3,windup:8,strike:6,stun:3,wounded:2,crawl:3};
 module.exports = { pose, heroActions, enemyActions };

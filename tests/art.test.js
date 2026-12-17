@@ -39,7 +39,7 @@ test('every actor action has a complete sequence, valid pivots and bounded flash
         if (action === 'roll' || action === 'knockdown') {
           assert.ok(Math.abs(h-oy) <= 2, set + '/' + action + ' loses ground contact');
         }
-        if (actions === heroActions && ['land','brace','plant','strideOut','skid','idle'].includes(action)) {
+        if (actions === heroActions && ['land','brace','plant','strideOut','skid','idle','pushOff','parry','wounded','fallDeath'].includes(action)) {
           assert.equal(h-oy,1,set + '/' + action + ' must rest on the floor');
         }
         if (action === 'brace') assert.equal(w-ox,17,'the palm stays against the wall');
@@ -48,6 +48,38 @@ test('every actor action has a complete sequence, valid pivots and bounded flash
           assert.ok(tx + ox >= 0 && tx + ox < w && ty + oy >= 0 && ty + oy < h, set + '/' + action);
           if (set !== 'wraith') assert.ok(h - oy <= 5, set + ' strike clipping below the floor');
         }
+      }
+    }
+  }
+});
+
+test('the first step and jump meet at shared poses, one-shots change on every frame', () => {
+  const atlas=readTable('atlas.js','ATLAS');
+  for (const set of ['greatsword','daggers','hammer']) {
+    const a=atlas[set];
+    assert.deepEqual(a.rise.at(-1),a.fall[0]);
+    assert.deepEqual(a.pushOff[0],a.idle[0]);
+    assert.deepEqual(a.pushOff.at(-1),a.run[2]);
+    for (const action of ['pushOff','rise','fall','wounded','parry','fallDeath']) {
+      const unique=new Set(a[action].map(r=>r.slice(0,4).join()));
+      assert.equal(unique.size,a[action].length,set+'/'+action);
+    }
+  }
+});
+
+test('simultaneous combat captions occupy separate positions, including near the edge', () => {
+  const g=require('./support/game.cjs')();
+  for (const x of [40,398,755]) {
+    const list=g.WORLD.floatTexts;
+    list.length=0;
+    for (const text of ['46!','Кровотечение','41','Громовой удар','41']) {
+      g.addFloatText(g.cam.x+x,330,text,'#ffffff',text.length>3);
+    }
+    assert.equal(list.length,5);
+    for (const [i,a] of list.entries()) {
+      assert.ok(a.x-a.width/2>=g.cam.x && a.x+a.width/2<=g.cam.x+800);
+      for (const b of list.slice(i+1)) {
+        assert.ok(Math.abs(b.y-a.y)>=17 || Math.abs(b.x-a.x)>=(a.width+b.width)/2);
       }
     }
   }

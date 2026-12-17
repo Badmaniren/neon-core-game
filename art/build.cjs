@@ -9,7 +9,7 @@ const { createHash } = require('node:crypto');
 const frames = new Map();
 const animations = {};
 const once = ['strike','windup','knockdown','roll','plant','strideOut','airDash','skid','land','brace',
-  'flip','swing1','swing2','swing3'];
+  'flip','swing1','swing2','swing3','rise','fall','parry','wounded','fallDeath','pushOff'];
 function add(set, name, image) {
   const hash = createHash('sha256').update(image.data).digest('hex') + [image.w,image.ox,image.oy].join();
   if (!frames.has(hash)) frames.set(hash, { image, rect: [] });

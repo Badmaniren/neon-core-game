@@ -1,3 +1,50 @@
+// Restart the simulation on the usual next frame. For a short, skippable
+// death pose keep only the last background pixels and screen coordinates,
+// never the old world, actors, input buffers or attack callbacks.
+const DefeatView = (() => {
+  let shot;
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  function capture(t) {
+    if (reduced?.matches || shot) return;
+    const bg=document.createElement('canvas');
+    bg.width=W; bg.height=H;
+    bg.getContext('2d').drawImage(canvas,0,0);
+    const offset=ctx.getTransform();
+    const x=player.x+player.w/2, feet=player.y+player.h;
+    let floor=WORLD.FLOOR_Y;
+    for (const p of WORLD.platforms) {
+      if (p.y>=feet && p.y<floor && x>p.x && x<p.x+p.w) floor=p.y;
+    }
+    shot={bg,start:t,x:x+offset.e,feet:feet+offset.f,drop:floor-feet,dir:player.facing};
+  }
+  function draw(t) {
+    if (!shot) return;
+    const {bg,start,x,feet,dir,drop}=shot;
+    const age=t-start;
+    const moving=input.x || input.y || !player.grounded || player.dashTimer>0 ||
+      player.atkTimer>0 || player.parryWindow>0;
+    if (age>=.46 || reduced?.matches || bg.width!==W || bg.height!==H ||
+        (player.hp>0 && (moving || WORLD.roomIndex!==1 || paused || pausedForModal))) {
+      bg.width=bg.height=0;
+      shot=null;
+      return;
+    }
+    ctx.save();
+    const fade=Math.min(1,(.46-age)/.15);
+    ctx.globalAlpha=fade;
+    ctx.drawImage(bg,0,0);
+    ctx.fillStyle='#200d21';
+    ctx.globalAlpha=fade*Math.min(.57,age*4);
+    ctx.fillRect(0,0,W,H);
+    ctx.globalAlpha=fade;
+    const descent=Math.min(.21,Math.sqrt(Math.max(0,drop)/2200));
+    const fall=descent ? drop*Math.min(1,(age/descent)**2) : 0;
+    Actors.fallen(x,feet+fall,dir,Math.max(0,(age-descent)/(.34-descent)));
+    ctx.restore();
+  }
+  return { capture,draw };
+})();
+
 function render() {
   if (!Assets.ready) return;
   const t = simulationTime;
@@ -13,10 +60,14 @@ function render() {
   for (const w of WORLD.droppedWeapons) if (Scene.onScreen(w.x)) Scene.dropped(w);
   RelicEffects.behindActors(t);
   for (const e of WORLD.enemies) if (e.hp > 0 && Scene.onScreen(e.x,135)) Actors.enemy(e);
+  if (player.hp<=0 && pendingRoom===1) DefeatView.capture(t);
   Actors.knight(player);
   RelicEffects.foreground(t);
   drawEffects(t);
+  ctx.globalAlpha=1;
+  for (const e of WORLD.enemies) if (e.hp > 0 && Scene.onScreen(e.x,40)) Actors.signal(e);
   ctx.restore();
+  DefeatView.draw(t);
 }
 
 function drawEffects(t) {
@@ -57,7 +108,7 @@ function drawEffects(t) {
   ctx.lineWidth = 3;
   for (const ft of WORLD.floatTexts) {
     ctx.globalAlpha = Math.min(1,ft.life*4);
-    ctx.font = ft.big ? 'bold 14px sans-serif' : 'bold 12px sans-serif';
+    ctx.font = ft.font;
     const x = Math.round(ft.x), y = Math.round(ft.y);
     ctx.strokeText(ft.text,x,y);
     ctx.fillStyle = ft.color;
