@@ -24,6 +24,22 @@ test('boss gauge, final enemy cue and gate message follow the active room', () =
   assert.doesNotMatch(byId('room-status').textContent, /Врата открыты/);
 });
 
+test('the room points to offscreen groups and clears the hint while a foe is in view', () => {
+  const g = game();
+  g.cam.x=620;
+  const enemies = g.WORLD.enemies;
+  const status = () => {
+    g.updateHUD();
+    return g.document.getElementById('room-status').textContent;
+  };
+  enemies.push(g.createEnemyObj('stalker',510,435,1),g.createEnemyObj('stalker',444,435,1));
+  assert.match(status(),/^←/);
+  enemies[0].x=1730;
+  assert.match(status(),/^←.*→$/);
+  enemies[1].x=831;
+  assert.doesNotMatch(status(),/[←→]/);
+});
+
 test('dialog blocks the HUD, repeated relics are counted, death clears the display', () => {
   const g = game();
   const byId = g.document.getElementById;

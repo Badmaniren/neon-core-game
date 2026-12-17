@@ -199,6 +199,18 @@ function pose(kind, action, t) {
       q.hand = charging ? [mix(11,-10,t), mix(-29,-54,t)] : [13+k*13,-27-k*5];
       q.other = charging ? [17,-39] : [12,-24];
       q.angle = charging ? mix(heavy ? -1.26 : .2,-2.63,t) : mix(-.12,heavy ? .12 : .49,t);
+      if (kind === 'boss' && !charging) {
+        // The lower edge of the maul touches the ground in the middle
+        // two frames. Its centre is 64 local pixels ahead of the feet.
+        const [x,y,lean,hx,hy,angle,pitch] = keyframes([
+          [0,4,-25,7,24,-34,-.14,.17],
+          [.4,7,-20,10,23,-25,.21,.31],
+          [.6,6,-19,10,23,-25,.21,.32],
+          [.82,3,-22,4,20,-28,.04,.16],
+          [1,0,-26,1,13,-31,-1.26,0]
+        ],t);
+        Object.assign(q,{x,y,lean,hand:[hx,hy],angle,pitch,other:[hx-8,hy-2]});
+      }
       break;
     }
     case 'swing1':

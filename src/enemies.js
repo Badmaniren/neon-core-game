@@ -39,6 +39,19 @@ function enemyStrike(e, style, dx, dy, visible) {
   }
 }
 
+// The first half of the swing can be parried. Only after that window does
+// the maul reach the floor. The crest travels in the committed direction.
+function bossSlam(e, cx, style) {
+  if (e.y + e.h < WORLD.FLOOR_Y - 6) return;
+  const x = cx + e.facing * Math.round(64 * style.scale);
+  const y = WORLD.FLOOR_Y - 6;
+  if (!hasLineOfSight(cx,y,x,y)) return;
+  cam.shake = 10;
+  sfx.thunder();
+  spawnParticles(x, y, '#ffa743', 15, 190, 450);
+  WORLD.shockwaves.push({ x, vx:e.facing*360, life:1.1 });
+}
+
 // Follow one reachable step at a time. Head for the overlapping part
 // of the next ledge instead of walking into the column below the target.
 function followTarget(e, style, tx, feet, stop, dt) {
@@ -81,6 +94,7 @@ function updateEnemy(e, dt, px, py) {
   e.alert = active;
   e.flashTimer = Math.max(0, e.flashTimer - dt);
   e.atkCooldown = Math.max(0, e.atkCooldown - dt);
+  const previousTimer = e.timer;
   e.timer -= dt;
   if (e.state === 'stunned' || e.state === 'stagger') {
     e.vx *= Math.exp(-5.5 * dt);
@@ -104,15 +118,13 @@ function updateEnemy(e, dt, px, py) {
       e.connected = false;
       e.vx = e.facing * (e.legBroken ? 80 : style.lunge);
       enemyStrike(e, style, dx, dy, visible);
-      if (e.type === 'boss' && e.state === 'strike' && e.y + e.h >= WORLD.FLOOR_Y - 6) {
-        cam.shake = 10;
-        sfx.thunder();
-        WORLD.shockwaves.push({ x: cx, vx: -360, life: 1.1 }, { x: cx, vx: 360, life: 1.1 });
-      }
     }
   } else if (e.state === 'strike') {
     if (e.timer > 0.10) enemyStrike(e, style, dx, dy, visible);
-    else e.vx *= Math.exp(-18 * dt);
+    else {
+      if (e.type === 'boss' && previousTimer > .10) bossSlam(e,cx,style);
+      e.vx *= Math.exp(-18 * dt);
+    }
     if (e.timer <= 0) {
       e.state = 'chase';
       e.atkCooldown = style.cooldown;

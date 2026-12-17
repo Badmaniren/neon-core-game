@@ -91,9 +91,11 @@ const hud = (() => {
     if (changed('count', alive)) {
       byId('room-status').classList.toggle('clear', !alive);
     }
-    const target = alive === 1 ? WORLD.enemies[0] : !alive ? WORLD.portal : null;
-    const leftHint = target && target.x < cam.x - 10;
-    const rightHint = target && target.x > cam.x + W - 10;
+    const targets = alive ? WORLD.enemies : WORLD.portal ? [WORLD.portal] : [];
+    const left = cam.x-10, right = cam.x+W-10;
+    const hidden = !targets.some(t => t.x>=left && t.x<=right);
+    const leftHint = hidden && targets.some(t => t.x<left);
+    const rightHint = hidden && targets.some(t => t.x>right);
     const status = alive ? 'Врагов в зале · ' + alive : 'Врата открыты';
     text('room-status', (leftHint ? '←  ' : '') + status + (rightHint ? '  →' : ''));
     const boss = isBoss && WORLD.enemies.find(e => e.type === 'boss' && e.hp > 0);
@@ -112,17 +114,17 @@ const hud = (() => {
     scale('cd-parry', player.parryCd / player.parryCdMax, 'Y');
 
     // Fade only the controls nearest an actor. Their hit areas never move.
-    let left = false, right = false;
-    for (let i = -1; i < alive && !(left && right); i++) {
+    let stickCovered = false, buttonsCovered = false;
+    for (let i = -1; i < alive && !(stickCovered && buttonsCovered); i++) {
       const body = i < 0 ? player : WORLD.enemies[i];
       const x = body.x + body.w / 2 - cam.x;
       const feet = body.y + body.h - cam.y;
       if (x < -16 || x > W+16 || feet < H-178 || feet - body.h > H) continue;
-      if (x < 155) left = true;
-      if (x > W-220) right = true;
+      if (x < 155) stickCovered = true;
+      if (x > W-220) buttonsCovered = true;
     }
-    if (changed('stick', left)) byId('stick-zone').classList.toggle('crowded', left);
-    if (changed('actions', right)) byId('buttons').classList.toggle('crowded', right);
+    if (changed('stick', stickCovered)) byId('stick-zone').classList.toggle('crowded', stickCovered);
+    if (changed('actions', buttonsCovered)) byId('buttons').classList.toggle('crowded', buttonsCovered);
   }
   function dialog(open) {
     byId('hud').inert = open;

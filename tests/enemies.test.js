@@ -47,6 +47,54 @@ test('boss parry prevents follow-up shockwaves and leaves the boss vulnerable', 
   assert.equal(w.shockwaves.length, 0);
 });
 
+test('a committed boss swing sends one wave from the maul, never from behind the boss', () => {
+  for (const face of [-1,1]) {
+    const {g,w,p,e} = duel('boss');
+    w.platforms = w.platforms.slice(0,3);
+    Object.assign(e,{x:620,state:'windup',timer:0,facing:face});
+    p.x = e.x - face*180;
+    const step = () => g.update(g.Physics.STEP);
+    for (let n=0; n<10; n++) step();
+    assert.equal(w.shockwaves.length,0,'the head of the maul is still in the air');
+    for (let n=0; n<6 && !w.shockwaves.length; n++) step();
+    assert.equal(w.shockwaves.length,1);
+    const wave = w.shockwaves[0];
+    assert.equal(Math.sign(wave.vx),face);
+    assert.ok(Math.abs(wave.x - (e.x+e.w/2+face*84)) < 4);
+    for(let n=0; n<110; n++) step();
+    assert.equal(p.hp,100);
+    assert.equal(w.shockwaves.length,1);
+  }
+});
+
+test('a late parry during the boss lunge still stops the ground wave', () => {
+  const {g,w,p,e} = duel('boss');
+  e.x = p.x+96;
+  Object.assign(e,{state:'windup',timer:0,facing:-1});
+  g.update(g.Physics.STEP);
+  assert.equal(e.state,'strike');
+  g.input.parryPressed=true;
+  for (let n=0; n<65; n++) g.update(g.Physics.STEP);
+  assert.equal(p.hp,100);
+  assert.equal(e.state,'stunned');
+  assert.equal(w.shockwaves.length,0);
+});
+
+test('rolling past the boss is safe, retreating along the wave still requires a jump', () => {
+  for (const direction of [1,-1]) for (const distance of [46,62,76,93]) {
+    const {g,w,p,e} = duel('boss');
+    w.platforms=w.platforms.slice(0,3);
+    Object.assign(e,{x:650,state:'windup',timer:.22,facing:-1});
+    p.x=e.x+e.w/2-p.w/2-distance;
+    Object.assign(g.input,{x:direction,dashPressed:true});
+    for (let n=0; n<145; n++) {
+      if (n===28) g.input.x=0;
+      g.update(g.Physics.STEP);
+    }
+    assert.equal(p.hp,direction===1 ? 100 : 80);
+  }
+});
+
 test('a pursuer can climb both tiers, then drop to the player', () => {
   const { g, w, p, e } = duel();
   const upper = w.platforms[4];

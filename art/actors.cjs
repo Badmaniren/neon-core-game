@@ -108,6 +108,7 @@ function actor(kind,action,t,gear='greatsword',disarmed=false) {
   const m=f.plate, a=f.accent;
   if (kind==='boss' && action!=='run') {
     q.front[0]+=4; q.back[0]-=3;
+    q.tucked = q.y > -23;
     if (action==='idle') { q.angle=-1.13; q.hand=[17,-27]; }
   }
   const x=q.x+q.lean, y=q.y-17+q.lift;
@@ -115,7 +116,7 @@ function actor(kind,action,t,gear='greatsword',disarmed=false) {
   if (!hero) gear=({stalker:'cleaver',warden:'axe',boss:'maul',wraith:'ghost'})[kind];
   if (spectral) veil(s,q,x,y);
   else {
-    if (kind==='boss') regalia(s,q,x,y);
+    if (kind==='boss') regalia(s,q,x,Math.min(-42,y));
     else if(!spinning) mantle(s,q,x-4,y,f.cloth,kind);
     if(hero && !spinning) scarf(s,q,x-7,y);
     leg(s,[q.x+2,q.y],q.back,f,true,kind);

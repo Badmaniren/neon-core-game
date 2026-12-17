@@ -175,6 +175,26 @@ const Actors = (() => {
     return ['idle',wrap(t*.76)];
   }
 
+  function warnSlam(direction, phase) {
+    const first = Math.round(64 * ENEMY_STYLE.boss.scale);
+    ctx.save();
+    ctx.scale(direction,1);
+    // Small travelling chevrons preview the dangerous side of the floor.
+    ctx.globalAlpha = min(.98,.32+phase*1.5);
+    ctx.fillStyle = '#6b2434';
+    ctx.fillRect(first-10,1,132,7);
+    for (let i=0; i<4; i++) {
+      const t = wrap(phase*1.6+i*.25);
+      const x = first + round(t*114);
+      ctx.fillStyle = t<.34 ? '#fff4b4' : t<.71 ? '#ffae56' : '#f5653e';
+      ctx.fillRect(x-9,4,10,1);
+      ctx.fillRect(x-2,1,3,2);
+      ctx.fillRect(x+1,3,3,3);
+      ctx.fillRect(x-2,6,3,2);
+    }
+    ctx.restore();
+  }
+
   function enemy(e) {
     const x = round(e.x+e.w/2), feet = round(e.y+e.h);
     const [action,phase] = enemyPose(e);
@@ -187,6 +207,7 @@ const Actors = (() => {
     if (!ghost) clipWalls(x,feet);
     ctx.translate(x,feet);
     if (boss) {
+      if (action==='windup' && feet >= WORLD.FLOOR_Y-6) warnSlam(e.facing,phase);
       ctx.strokeStyle = '#ffa33a88';
       ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.arc(0,-71,41,0,tau); ctx.stroke();
