@@ -100,7 +100,14 @@ if __name__ == "__main__":
     # Test the same Resume button a player actually uses on a phone.
     adb("shell", "input", "tap", int(w*.67), int(h*.82))
     *_, start_x = verify("resumed", running)
-    adb("shell", "input", "swipe", int(h*.30), int(h*.79), int(h*.345), int(h*.79), 760)
-    verify("walk", lambda w, h, sky, red, scarf: red > 0 and scarf > start_x + h*.12)
+    # Software rendering can deliver both ends of a timed swipe before
+    # the next WebView frame. Hold a real pointer through the observation.
+    x, y = int(h*.30), int(h*.79)
+    adb("shell", "input", "touchscreen", "motionevent", "DOWN", x, y)
+    try:
+        adb("shell", "input", "touchscreen", "motionevent", "MOVE", int(h*.345), y)
+        verify("walk", lambda w, h, sky, red, scarf: red > 0 and scarf > start_x + h*.12)
+    finally:
+        adb("shell", "input", "touchscreen", "motionevent", "UP", int(h*.345), y)
     assert adb("shell", "pidof", PACKAGE).strip()
     print("Android OK: landscape, live scene, touch pause, resume, stick movement")
