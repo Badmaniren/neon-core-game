@@ -89,7 +89,10 @@ async function checkBook(page, touch) {
   });
   await page.tap('#btn-use');
   const cards=page.locator('.relic-card');
+  // A pointer press only queues use. The next simulation tick opens the altar.
+  await cards.nth(2).waitFor({state:'visible'});
   const offer=await cards.allTextContents();
+  assert.equal(offer.length,3);
   await page.tap('#altar-book');
   assert.ok(await list.locator('.possible').count()>0);
   await page.keyboard.press('1');
