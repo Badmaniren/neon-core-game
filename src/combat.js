@@ -367,7 +367,7 @@ function spillEnemyGuts(e) {
 }
 
 function applyAnatomyDamage(e, dmg, knockVx, isCrit, weaponKind) {
-  if (e.hp <= 0) return;
+  if (e.hp <= 0 || !inPlay() || !WORLD.enemies.includes(e)) return;
   e.hp -= dmg;
   e.alert = true;
   e.vx = e.type === 'boss' ? knockVx * 0.35 : knockVx;
@@ -391,7 +391,7 @@ function applyAnatomyDamage(e, dmg, knockVx, isCrit, weaponKind) {
 }
 
 function finishEnemy(e, knockVx, weaponKind, source) {
-  if (e.deathHandled) return;
+  if (e.deathHandled || !inPlay() || !WORLD.enemies.includes(e)) return;
   e.deathHandled = true;
   // A boss is the sole source of hostile ground waves in its arena.
   // Retire them on the lethal tick, before props can resolve another hit.
@@ -432,9 +432,10 @@ function finishEnemy(e, knockVx, weaponKind, source) {
   }
 
   const reward = e.type === 'boss' ? 120 : (e.type === 'warden' ? 25 : 12);
-  player.souls += reward;
+  attempts.earn(reward,e.type);
   addFloatText(cx, e.y - 20, `+${reward} пепла`, '#f6ce84');
   RelicCombat.killed(e,source);
+  if (WORLD.enemies.every(enemy=>enemy.deathHandled)) attempts.confirm();
 }
 
 function breakBarrel(idx) {
@@ -468,7 +469,7 @@ function triggerChainLightning(sourceEnemy, boltDmg) {
 }
 
 function hurtPlayer(dmg, knockVx, knockdown = false) {
-  if (pendingRoom !== null || paused || pausedForModal || player.invuln > 0 || player.hp <= 0) return;
+  if (!inPlay() || player.invuln > 0 || player.hp <= 0) return;
   dmg=RelicCombat.absorb(dmg);
   if (!dmg) return;
   player.hp = Math.max(0, player.hp - dmg);
@@ -492,5 +493,5 @@ function hurtPlayer(dmg, knockVx, knockdown = false) {
   addFloatText(player.x + player.w / 2, player.y - 10, `-${dmg}`, '#ff4d5e', true);
   feedback.pulse(110);
 
-  if (player.hp <= 0) pendingRoom = 1;
+  if (player.hp <= 0) endAttempt();
 }

@@ -25,6 +25,7 @@ test('all pairs preview the same links in either acquisition order and each link
   const seen=new Set();
   for (const a of r.pool) for (const b of r.pool) {
     if (a===b) continue;
+    Object.assign(p,g.newRun());
     g.enterRoom(1);
     take(a.id);
     const changes=r.preview(p,b);
@@ -365,6 +366,7 @@ test('transient relic powers never cross a door and death clears the whole build
   assert.ok(p.links.rift && p.links.watch && p.links.steam);
   g.hurtPlayer(500,0);
   g.loop(16);
+  g.restore();
   assert.equal(p.relics.length,0);
   assert.equal(Object.keys(p.links).length+Object.keys(p.ranks).length,0);
 });
@@ -396,12 +398,14 @@ test('all twelve altar choices and thirteen links apply through the actual cards
   const ids=['daggers','hammer','cleaver','shock','vamp','poise','spur','frost','bell','star','aegis','lantern'];
   assert.deepEqual(Array.from(r.pool,r=>r.id),ids);
   for (const id of ids) {
+    Object.assign(p,g.newRun());
     g.enterRoom(1);
     offerWith(g,id).choose();
     assert.equal(p.ranks[id],1);
     assert.ok(r.active(p,id));
   }
   for (const link of r.links) for (const [a,b] of [[link.a,link.b],[link.b,link.a]]) {
+    Object.assign(p,g.newRun());
     g.enterRoom(1);
     offerWith(g,a).choose();
     g.enterRoom(2);

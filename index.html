@@ -68,9 +68,6 @@
       <button id="btn-pause" aria-label="Пауза" title="Пауза (Esc)"><svg><use href="#i-pause"/></svg></button>
     </div>
   </div>
-  <div class="notice" id="defeat" role="status" hidden>
-    <strong>Страж пал</strong><span id="last-run"></span>
-  </div>
   <div class="notice" id="unlock" role="status" hidden>
     <strong id="unlock-title"></strong><span id="unlock-detail"></span>
   </div>
@@ -134,6 +131,14 @@
   </div>
   <div id="book-content" tabindex="0"></div>
 </section>
+<section class="screen" id="ritual-modal" role="dialog" aria-modal="true" aria-labelledby="ritual-title">
+  <div class="heading">
+    <div class="kicker">Ashen Blade</div>
+    <h1 id="ritual-title">Первый призыв</h1>
+  </div>
+  <div id="last-run" hidden></div>
+  <button class="primary" id="btn-summon">Начать</button>
+</section>
 <div class="screen" id="loading" role="status">
   <div class="crest"></div>
   <div class="kicker">Ashen Blade</div>
@@ -142,6 +147,7 @@
 </div>
 <script src="src/assets.js"></script>
 <script src="src/save.js"></script>
+<script src="src/run.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/controls.js"></script>
 <script src="src/physics.js"></script>

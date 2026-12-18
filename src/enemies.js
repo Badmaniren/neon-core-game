@@ -240,7 +240,7 @@ function updateEnemies(dt, px, py) {
     if (e.hp <= 0) continue;
     tickWounds(e, dt);
     if (e.hp > 0) updateEnemy(e, dt, px, py);
-    if (pendingRoom !== null) return;
+    if (transition) return;
   }
   // A parried lightning hit can kill an already updated enemy.
   for (let i = WORLD.enemies.length - 1; i >= 0; i--) {

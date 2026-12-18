@@ -139,15 +139,19 @@ async function checkDefeat(page) {
       try {
         hurtPlayer(500,0);
         render();
-        // Advance only the fixture, without scheduling a second rAF loop.
-        enterRoom(pendingRoom);
-        for (let i=0;i<26;i++) update(Physics.STEP);
+        // Advance the death animation while simulation time is frozen.
+        transition.age=26*Physics.STEP;
         render();
         const before=feet.length;
+        const drop=feet.at(-1)-feet[0];
+        for(let i=0;i<4 && ritual.hidden;i++) advanceFrame(prev+100);
+        if (ritual.hidden || player.hp>0) throw Error('automatic restart');
+        const atReturn=feet.length;
+        summon.click();
         input.jumpBuffer=.14;
         update(Physics.STEP);
         render();
-        return {before,after:feet.length,drop:feet.at(-1)-feet[0],
+        return {before,after:feet.length,atReturn,drop,
           jumping:player.vy<0 && player.hp===100 && WORLD.roomIndex===1};
       } finally {
         Actors.fallen=draw;
@@ -156,7 +160,7 @@ async function checkDefeat(page) {
     });
     assert.equal(result.before,reducedMotion==='reduce'?0:2);
     if (result.before) assert.equal(result.drop,88);
-    assert.equal(result.after,result.before);
+    assert.equal(result.after,result.atReturn);
     assert.ok(result.jumping);
   }
   await page.emulateMedia({reducedMotion:'no-preference'});
@@ -243,6 +247,7 @@ async function checkLayouts(page) {
         const m = document.getElementById(id);
         if (m.scrollHeight > innerHeight + 1 || m.scrollWidth > innerWidth + 1) failures.push(id + ' overflow');
       };
+      Object.assign(player,newRun());
       enterRoom(1);
       for (const id of ['daggers','daggers','daggers','daggers','daggers','vamp','lantern','shock','frost','bell','spur','aegis','cleaver']) {
         Relics.byId.get(id).apply(player);
@@ -341,6 +346,7 @@ async function checkSound(page) {
   await page.reload();
   await page.waitForFunction(() => Assets.ready);
   assert.equal(await page.evaluate(() => feedback.values.sound || feedback.values.shake), false);
+  await page.tap('#btn-summon');
   await page.tap('#btn-pause');
   await page.tap('#toggle-sound');
   await page.tap('#toggle-shake');
@@ -378,6 +384,7 @@ async function checkRecovery(page) {
   // The retry button navigates. Assets may finish before game.js has
   // defined its clock in the replacement document.
   await Promise.all([page.waitForEvent('load'),page.tap('#btn-retry')]);
+  await page.tap('#btn-summon');
   await page.waitForFunction(() => Assets.ready && simulationTime > 0);
   await page.tap('#btn-atk');
   await page.waitForFunction(() => player.atkCd > 0 && sfx.unavailable);
@@ -405,6 +412,7 @@ async function smoke() {
     page.on('pageerror', error => { if (errors.length < 5) errors.push(error.message); });
     page.setDefaultTimeout(6000);
     await page.goto('http://127.0.0.1:' + server.address().port + '/index.html');
+    await page.tap('#btn-summon');
     await page.waitForFunction(() => Assets.ready && player.coyoteTimer > 0);
     assert.ok(await page.evaluate(() => ctx.getImageData(W/2, H/2, 1, 1).data[3] === 255));
     await page.evaluate(() => {
@@ -447,6 +455,9 @@ async function smoke() {
       Object.assign(player, {hp: 1, invuln: 0, x: 120, y: WORLD.FLOOR_Y - player.h, vx: 0, vy: 0});
       WORLD.shockwaves = Array.from({ length: 3 }, () => ({ x: player.x + 16, vx: 90, life: 1 }));
     });
+    await page.locator('#ritual-modal').waitFor({state:'visible'});
+    assert.ok(await page.evaluate(()=>player.hp===0 && attempts.profile.deaths===1));
+    await page.tap('#btn-summon');
     await page.waitForFunction(() => player.hp === 100 && WORLD.shockwaves.length === 0);
     await page.evaluate(() => { WORLD.enemies = []; player.x = WORLD.shrine.x; });
     await page.tap('#btn-use');

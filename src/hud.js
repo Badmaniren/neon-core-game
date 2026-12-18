@@ -53,7 +53,6 @@ const hud = (() => {
     text('inventory', names.join('  ·  '));
   }
 
-  let defeatUntil = 0;
   let unlockUntil = 0;
   function unlock(rel,change) {
     const notice=byId('unlock');
@@ -65,17 +64,9 @@ const hud = (() => {
     text('unlock-title',gain ? names.slice(0,2).join(' · ')+(gain>2?' +'+(gain-2):'') : rel.name);
     text('unlock-detail',gain ? (gain===1?'Новая связка':'Новые связки') : rel.weapon?'Оружие в руках':'Реликвия получена');
   }
-  function roomStart(summary) {
+  function roomStart() {
     unlockUntil=0;
     byId('unlock').hidden=true;
-    const notice = byId('defeat');
-    notice.hidden = !summary;
-    defeatUntil = 0;
-    if (summary) {
-      text('last-run', 'Зал ' + summary.room + ' · Пепел ' + summary.souls);
-      defeatUntil = simulationTime + 2;
-      notice.style.opacity = 1;
-    }
   }
   function update() {
     if (unlockUntil) {
@@ -84,15 +75,6 @@ const hud = (() => {
         unlockUntil=0;
         byId('unlock').hidden=true;
       } else if (seconds<.4) byId('unlock').style.opacity=seconds*2.5;
-    }
-    if (defeatUntil) {
-      const seconds = defeatUntil - simulationTime;
-      if (seconds <= 0) {
-        defeatUntil = 0;
-        byId('defeat').hidden = true;
-      } else if (seconds < .5) {
-        byId('defeat').style.opacity = seconds * 2;
-      }
     }
     const health = player.hp / player.maxHp;
     const danger = health > 0 && health <= .25;

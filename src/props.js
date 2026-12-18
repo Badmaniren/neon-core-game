@@ -126,7 +126,7 @@ function updateProps(dt, pxCenter, pyCenter) {
         const heal=RelicCombat.heal(orb.val);
         if (!heal && ward===player.ward) addFloatText(player.x, player.y - 14, 'Полное здоровье', '#68e09c', true);
       } else {
-        player.souls += orb.val;
+        attempts.earn(orb.val);
         addFloatText(player.x, player.y - 14, `+${orb.val} пепла`, '#f2d899');
       }
       sfx.pickup();
@@ -147,7 +147,7 @@ function updateProps(dt, pxCenter, pyCenter) {
     if (fxRandom() < dt * 48) spawnParticles(sw.x, WORLD.FLOOR_Y - 4, '#ffae38', 1, 60, 200);
     if (Math.abs(sw.x - pxCenter) < 22 && player.y + player.h >= WORLD.FLOOR_Y - 14) {
       hurtPlayer(20, Math.sign(sw.vx) * 320, true);
-      if (pendingRoom !== null) return;
+      if (transition) return;
       sw.life = 0;
     }
     if (sw.life <= 0) WORLD.shockwaves.splice(i, 1);

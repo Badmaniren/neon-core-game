@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const game = require('./support/game.cjs');
 
 test('lethal shockwave stops the old frame before portal or further hits', () => {
-  const { WORLD: w, player: p, input, loop } = game();
+  const { WORLD: w, player: p, input, loop, restore } = game();
   p.hp = 1;
   p.x = w.portal.x;
   input.usePressed = true;
@@ -15,12 +15,15 @@ test('lethal shockwave stops the old frame before portal or further hits', () =>
   assert.equal(w.shockwaves, waves);
   assert.ok(p.hp <= 0);
   loop(32);
+  assert.equal(p.hp,0);
+  assert.equal(w.shockwaves,waves);
+  restore();
   assert.equal(w.roomIndex, 1);
   assert.equal(p.hp, 100);
   assert.equal(w.shockwaves.length, 0);
 });
 
-test('enemy strike resets all player fields and queued actions at next frame', () => {
+test('enemy strike resets all player fields and queued actions on deliberate restoration', () => {
   const g = game();
   const { WORLD: w, player: p, input } = g;
   const initial = JSON.stringify(p);
@@ -34,6 +37,7 @@ test('enemy strike resets all player fields and queued actions at next frame', (
   assert.ok(p.hp <= 0);
   Object.assign(input, { jumpBuffer: .16, dashPressed: true, atkPressed: true, usePressed: true });
   g.loop(16);
+  g.restore();
   assert.equal(JSON.stringify(p), initial);
   assert.equal(g.cam.shake, 0);
   assert.equal(input.jumpBuffer, 0);

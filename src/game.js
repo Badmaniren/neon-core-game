@@ -32,6 +32,7 @@ function resize() {
 }
 window.addEventListener('resize', () => {
   if (!resize()) return;
+  if (!attempts.current && !transition) return;
   cam.x = cameraX();
   updateHUD();
   render();
@@ -40,26 +41,6 @@ resize();
 const GRAVITY = Physics.GRAVITY;
 let hitstopTimer = 0;
 const cam = { x: 0, y: 0, shake: 0 };
-
-// Run upgrades survive the door. Kinematic and action state never does.
-const newRun = () => ({
-  noOverswing: false,
-  weaponType: 'greatsword',
-  moveSpeed: 310,
-  hp: 100, maxHp: 100,
-  dmg: 28,
-  critChance: 0.15,
-  vampOnKill: 0,
-  rangeBonus: 0,
-  chainLightning: false,
-  swordColor: '#dce6ff',
-  atkSpeedMult: 1.0,
-  souls: 0,
-  ranks: {},
-  links: {},
-  weaponRelic: null,
-  relics: []
-});
 
 const newPlayerState = () => ({
   x: 120, y: 350, w: 32, h: 64,
@@ -116,8 +97,12 @@ const newPlayerState = () => ({
 });
 
 const player = { ...newRun(), ...newPlayerState() };
+const progress = ProgressStore.open();
+const attempts = Attempts.create(progress,player);
+const DEFEAT_DURATION = .46;
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 let simulationTime = 0;
-let pendingRoom = null;
+let transition = null;
 let interaction = null;
 
 function rectOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
@@ -129,6 +114,41 @@ const relicModal = document.getElementById('relic-modal');
 const cardsContainer = document.getElementById('cards-container');
 let pausedForModal = false;
 let paused = false;
+const ritual = document.getElementById('ritual-modal');
+const summon = document.getElementById('btn-summon');
+
+function inPlay() {
+  return attempts.current !== null && !transition && !paused && !pausedForModal;
+}
+
+function showRitual() {
+  Controls.clear();
+  hud.dialog(true);
+  const first = !attempts.profile.summoned;
+  document.getElementById('ritual-title').textContent = first ? 'Первый призыв' : 'Ритуал возвращения';
+  const last = attempts.profile.lastRun;
+  document.getElementById('last-run').hidden = !last;
+  if (last) document.getElementById('last-run').textContent = 'Зал '+last.room+' · Пепел '+last.ash;
+  summon.textContent = first ? 'Начать' : 'Восстановить тело';
+  ritual.hidden = false;
+  summon.focus();
+}
+
+function startAttempt() {
+  if (ritual.hidden || document.hidden || !Assets.ready || transition || !attempts.begin()) return;
+  ritual.hidden = true;
+  Controls.clear();
+  alignClock();
+  enterRoom(1);
+}
+
+function endAttempt() {
+  if (!inPlay() || !attempts.finish(attempts.current.id,'death')) return;
+  transition = {kind:'death', age:0};
+  Controls.clear();
+  hud.dialog(true);
+  sfx.chime([220,165,110]);
+}
 
 function alignClock() {
   // Background tabs can suspend animation frames for the entire dialog.
@@ -138,6 +158,7 @@ function alignClock() {
 
 function pauseGame(value) {
   Controls.clear();
+  if (!attempts.current || transition) return;
   if (RelicBook.shown) {
     if (value!==true) RelicBook.close();
     return;
@@ -152,7 +173,7 @@ function pauseGame(value) {
 }
 
 function openRelicModal() {
-  if (paused || pausedForModal || pendingRoom !== null || !WORLD.shrine || WORLD.shrine.used) return;
+  if (!inPlay() || !WORLD.shrine || WORLD.shrine.used) return;
   Controls.clear();
   pausedForModal = true;
   hud.dialog(true);
@@ -183,9 +204,10 @@ function openRelicModal() {
 }
 
 function update(dt) {
-  if (pendingRoom !== null || pausedForModal || paused) return;
+  if (!inPlay()) return;
   if (hitstopTimer > 0) { hitstopTimer -= dt; return; }
   simulationTime += dt;
+  attempts.current.seconds += dt;
 
   if (input.jumpBuffer > 0) input.jumpBuffer -= dt;
   if (player.coyoteTimer > 0) player.coyoteTimer -= dt;
@@ -376,6 +398,7 @@ function update(dt) {
 }
 
 function updateWorldEntities(dt) {
+  if (!inPlay()) return;
   const pxCenter = player.x + player.w / 2;
   const pyCenter = player.y + player.h / 2;
 
@@ -391,10 +414,11 @@ function updateWorldEntities(dt) {
   }
 
   updateProps(dt, pxCenter, pyCenter);
-  if (pendingRoom !== null) return;
+  if (transition) return;
   RelicCombat.tick(dt);
   updateEnemies(dt, pxCenter, pyCenter);
-  if (pendingRoom !== null) return;
+  if (transition) return;
+  if (WORLD.enemies.length === 0) attempts.confirm();
 
   // Алтарь и врата
   const nearShrine = WORLD.shrine && !WORLD.shrine.used && Math.hypot(pxCenter - WORLD.shrine.x, (player.y + player.h) - WORLD.shrine.y) < 75;
@@ -406,7 +430,7 @@ function updateWorldEntities(dt) {
       input.usePressed = false;
       if (nearShrine) openRelicModal();
       else if (nearPortal) {
-        pendingRoom = WORLD.roomIndex + 1;
+        transition = {kind:'door', room:WORLD.roomIndex + 1};
         return;
       }
     }
@@ -449,15 +473,11 @@ function cameraX() {
 }
 
 function enterRoom(number) {
+  if (!attempts.current) return;
   RelicBook.close();
-  const death = pendingRoom === 1 ? {room:WORLD.roomIndex, souls:player.souls} : null;
-  if (death) sfx.chime([220, 165, 110]);
-  else if (pendingRoom) sfx.chime(number%3 === 0 ? [147, 196, 220] : [293, 440, 587]);
-  pendingRoom = null;
-  if (number === 1) {
-    Object.assign(player, newRun());
-    Controls.clear();
-  }
+  if (transition?.kind === 'door') sfx.chime(number%3 === 0 ? [147, 196, 220] : [293, 440, 587]);
+  transition = null;
+  attempts.enter(number);
   Object.assign(player, newPlayerState());
   Controls.clearActions();
   hitstopTimer = 0;
@@ -470,27 +490,40 @@ function enterRoom(number) {
   cam.x = cameraX();
   cam.y = WORLD.FLOOR_Y - VIEW_H + 55;
   cam.shake = 0;
-  hud.roomStart(death);
+  hud.roomStart();
   updateHUD();
 }
 
 Controls.install({
-  active: () => Assets.ready && !document.hidden && !paused && !pausedForModal && pendingRoom === null,
+  active: () => Assets.ready && !document.hidden && inPlay(),
   pause: pauseGame,
   select: index => { if (pausedForModal && !RelicBook.shown) cardsContainer.children[index]?.click(); }
 });
-enterRoom(1);
+summon.onclick = startAttempt;
+showRitual();
 // Bound catch-up after long stalls. All gameplay uses the same 120 Hz ticks,
 // including low-refresh WebViews. Never step a second room in the same frame.
 let prev = performance.now();
 let accumulator = 0;
 function loop(now) {
   requestAnimationFrame(loop);
+  advanceFrame(now);
+}
+function advanceFrame(now) {
   const elapsed = Math.max(0, Math.min(0.1, (now - prev) / 1000));
   prev = now;
-  if (!Assets.ready || paused) return;
-  if (pendingRoom !== null) {
-    enterRoom(pendingRoom);
+  if (!Assets.ready || paused || !ritual.hidden) return;
+  if (transition?.kind === 'death') {
+    transition.age += elapsed;
+    render();
+    if (transition.age >= DEFEAT_DURATION || reducedMotion?.matches) {
+      transition = null;
+      showRitual();
+    }
+    return;
+  }
+  if (transition?.kind === 'door') {
+    enterRoom(transition.room);
     accumulator = 0;
   } else if (pausedForModal) {
     accumulator = 0;
@@ -500,7 +533,7 @@ function loop(now) {
     while (accumulator + 1e-9 >= Physics.STEP) {
       accumulator -= Physics.STEP;
       update(Physics.STEP);
-      if (pendingRoom !== null || pausedForModal || paused) {
+      if (!inPlay()) {
         accumulator = 0;
         break;
       }

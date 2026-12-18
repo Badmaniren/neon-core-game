@@ -67,6 +67,7 @@ test('burst budgets hold, effects expire and repeated deaths do not carry room o
     }
     g.hurtPlayer(500,0);
     g.loop((i+1)*1000);
+    g.restore();
     assert.equal(w.roomIndex,1);
     assert.equal(p.hp,100);
     for(const k of temporary) assert.equal(w[k].length,0,k);

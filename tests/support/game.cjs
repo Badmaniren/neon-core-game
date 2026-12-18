@@ -46,7 +46,7 @@ function element() {
   };
 }
 
-function game(random = 0) {
+function game(random = 0, {storage = require('./storage.cjs')(), start = true} = {}) {
   const elements = {};
   const ctx = vm.createContext({
     document: {
@@ -55,7 +55,7 @@ function game(random = 0) {
       getElementById: id => elements[id] ||= element(),
     },
     ...target(), Assets: { ready: true }, navigator: {}, performance: { now: () => 0 },
-    innerWidth: 800, innerHeight: 390,
+    innerWidth: 800, innerHeight: 390, localStorage: storage,
     requestAnimationFrame() {}, random
   });
   ctx.window = ctx;
@@ -64,8 +64,14 @@ function game(random = 0) {
   vm.runInContext(`
     sfx = new Proxy({}, { get: () => () => {} });
     window.render = () => {};
-    Object.assign(window, { player, input, cam, Physics, Relics, RelicCombat });
+    Object.assign(window, { player, input, cam, Physics, Relics, RelicCombat, attempts, progress, ritual });
+    window.awaitReturn = () => {
+      for (let i=0; i<6 && ritual.hidden; i++) advanceFrame(prev+100);
+      if (ritual.hidden || attempts.current) throw Error('Return screen was not reached');
+    };
+    window.restore = () => { awaitReturn(); summon.click(); };
   `, ctx);
+  if (start) elements['btn-summon'].click();
   ctx.WORLD.enemies = [];
   return ctx;
 }

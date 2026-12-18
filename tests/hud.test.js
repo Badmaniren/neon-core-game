@@ -55,6 +55,7 @@ test('dialog blocks the HUD, repeated relics are counted, death clears the displ
   assert.match(byId('inventory').textContent, /×2/);
   g.hurtPlayer(200, 0);
   g.loop(15);
+  g.restore();
   assert.equal(byId('inventory').textContent, '');
   assert.equal(byId('relics-list').innerHTML, '');
 });
@@ -76,19 +77,21 @@ test('resizing while paused reframes the arena without an extra physics step', (
   assert.equal(g.player.x, 1540);
 });
 
-test('the defeat notice summarizes the old run without keeping its stats or blocking input', () => {
+test('the return screen summarizes the old run without keeping its stats or blocking the next attempt', () => {
   const g = game();
   const byId = g.document.getElementById;
   g.enterRoom(3);
   g.player.souls = 202;
   g.hurtPlayer(1000,0);
-  assert.ok(byId('defeat').hidden);
+  assert.ok(g.ritual.hidden);
   g.loop(16);
+  g.awaitReturn();
   assert.equal(byId('last-run').textContent, 'Зал 3 · Пепел 202');
+  byId('btn-summon').click();
   assert.equal(g.player.souls, 0);
   g.WORLD.enemies = [];
   g.fire('keydown', {code:'KeyD'});
   for (let n=2; n<140; n++) g.loop(16*n);
   assert.ok(g.player.x > 110);
-  assert.ok(byId('defeat').hidden);
+  assert.ok(g.ritual.hidden);
 });
