@@ -63,7 +63,7 @@
   gap: .25rem;
 }
 #last-run dt { font-size: .84rem; line-height: 1.23; color: #dfcfc5; }
-#last-run dd { font-weight: 650; color: #fff3da; overflow-wrap: anywhere; min-width: 0; }
+#last-run dd { flex-shrink: 0; max-width: 66%; font-weight: 650; color: #fff3da; overflow-wrap: anywhere; }
 #last-run .ash { border-top: 1px solid #bc79574d; padding-block: .62rem; margin-top: .3rem; }
 #last-run .ash :is(dt,dd) { color: #ffcb82; }
 #last-run .ash svg { vertical-align: -.1rem; }
@@ -102,6 +102,17 @@
   .ritual-panel .kicker::before, .ritual-panel .kicker::after { width: 1.75rem; }
   #last-run { padding-top: .24rem; }
   #last-run .ash { padding-block: .35rem; margin-top: .15rem; }
+}
+@media (orientation: landscape) and (max-width: 555px) {
+  .ritual-panel { width: 54vw; }
+  .ritual-panel .kicker::before, .ritual-panel .kicker::after { width: .8rem; }
+  #last-run { column-gap: .6rem; }
+  #last-run .ash svg { display: none; }
+}
+@media (orientation: landscape) and (max-height: 280px) {
+  .ritual-panel { gap: .32rem; }
+  .ritual-panel h1 { font-size: 1.53rem; line-height: 1.16; }
+  #last-run > div, #last-run .ash { padding-block: .12rem; }
 }
 @media (orientation: portrait) {
   #ritual-modal { align-items: center; padding-bottom: max(6vh, env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px)); }

@@ -126,6 +126,7 @@ function showRitual() {
   Controls.clear();
   hud.dialog(true);
   Ritual.show(attempts.profile,progress.status);
+  if (Assets.ready) Ritual.paint();
 }
 
 function startAttempt() {
@@ -134,6 +135,8 @@ function startAttempt() {
   Controls.clear();
   alignClock();
   enterRoom(1);
+  // The old defeat frame must not flash under the fresh HUD on slow displays.
+  render();
 }
 
 function endAttempt() {
@@ -152,7 +155,9 @@ function alignClock() {
 
 function pauseGame(value) {
   Controls.clear();
-  if (!attempts.current || transition) return;
+  // If HOME arrives between using the portal and the next frame, hold
+  // the queued door until Resume. Death already closed its attempt.
+  if (!attempts.current) return;
   if (RelicBook.shown) {
     if (value!==true) RelicBook.close();
     return;

@@ -1,7 +1,8 @@
 """Verify an actual launch and touch response on a disposable emulator."""
 from pathlib import Path
-from subprocess import check_output, TimeoutExpired
+from subprocess import check_output, CalledProcessError, TimeoutExpired
 from time import monotonic, sleep
+import json
 import struct
 import zlib
 
@@ -81,7 +82,51 @@ def complete_frame(size, pixels):
     return True
 
 
-def verify(name, check):
+def ritual_panel(size, pixels):
+    # Identify the illustration, heading, gold ash row and the wide red
+    # action button independently of typeface or Android text scaling.
+    w, h = size
+    def rgb(x, y):
+        i = (w*y+x)*4
+        return pixels[i:i+3]
+
+    eclipse = heading = gold = 0
+    for y in range(int(.10*h), int(.42*h), 3):
+        for x in range(int(.14*w), int(.38*w), 3):
+            r, g, b = rgb(x, y)
+            eclipse += r > 216 and g > 110 and b < 160
+        for x in range(int(.48*w), int(.94*w), 3):
+            r, g, b = rgb(x, y)
+            heading += r > 208 and g > 192 and b > 152
+    rows = []
+    band = range(int(w*.57), int(w*.84), 4)
+    for y in range(int(.55*h), int(.94*h), 2):
+        red = 0
+        for x in band:
+            r, g, b = rgb(x, y)
+            red += 74 < r < 160 and g < 70 and r > 1.35*b
+        if red > .66*len(band):
+            rows.append(y)
+    button = 0
+    if len(rows) > .027*h and rows[-1]-rows[0] < .19*h:
+        button = (rows[0]+rows[-1])//2
+        for y in range(int(.46*h), rows[0]-int(.055*h), 2):
+            for x in range(int(.46*w), int(.95*w), 2):
+                r, g, b = rgb(x, y)
+                gold += r > 215 and 140 < g < 221 and b < 154
+    return w, h, eclipse, heading, gold, button
+
+
+def summon_screen(results):
+    def check(w, h, eclipse, heading, gold, button):
+        panel = w > h and eclipse > 40 and heading > 45
+        if results:
+            return panel and gold > 32 and .71*h < button < .94*h
+        return panel and gold < 12 and .57*h < button < .79*h
+    return check
+
+
+def verify(name, check, measure=None):
     end = monotonic() + 75
     while True:
         sleep(.6)
@@ -92,7 +137,9 @@ def verify(name, check):
                 raise
             print("Emulator busy during screenshot, retrying", flush=True)
             continue
-        print(f"{name}: dimensions, sunset, health, scarf X, title {frame}", flush=True)
+        if measure:
+            frame = measure(frame[:2], pixels)
+        print(f"{name}: {check.__name__} {frame}", flush=True)
         if check(*frame):
             if complete_frame(frame[:2], pixels):
                 save(name, frame[:2], pixels)
@@ -126,10 +173,35 @@ def launch():
     print(adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity").decode())
 
 
+def restart(name):
+    # Let the WebView's asynchronous disk writer commit. Kill the process,
+    # without using HOME, uninstalling or clearing the application's data.
+    sleep(6)
+    adb("shell", "am", "force-stop", PACKAGE)
+    try:
+        adb("shell", "pidof", PACKAGE)
+    except CalledProcessError as error:
+        if error.returncode != 1:
+            raise
+    else:
+        raise RuntimeError("Activity process was not stopped")
+    launch()
+    sleep(5)
+    return verify(name, summon_screen(True), ritual_panel)
+
+
+def inspect(action):
+    output = check_output(["node", "scripts/android-profile.cjs", PACKAGE, action], timeout=45)
+    return json.loads(output)
+
+
 if __name__ == "__main__":
     launch()
     sleep(5)  # The activity is launched before WebView finishes its cold start.
+    width, height, *_, button_y = verify("first-summon", summon_screen(False), ritual_panel)
+    adb("shell", "input", "tap", int(width*.705), button_y)
     w, h, initial, hp, _, _ = verify("game", running)
+    assert (w, h) == (width, height)
 
     def paused(width, height, sky, red, scarf, title):
         return (width == w and height == h and sky < initial*.23 and red < hp*.25
@@ -153,7 +225,37 @@ if __name__ == "__main__":
         verify("foreground" + suffix, paused)
         assert pid and adb("shell", "pidof", PACKAGE).strip() == pid
         adb("shell", "input", "tap", int(w*.67), int(h*.82))
-        *_, start_x, _ = verify("continued" + suffix, resumed)
+        verify("continued" + suffix, resumed)
+
+    # The visual launch and force-stop checks also run on an AVD that
+    # does not expose a debug WebView. With one, verify non-zero amounts.
+    active = inspect("clear")
+    returned = restart("interrupted")
+    if active:
+        checkpoint = active["checkpoint"]
+        assert checkpoint["clearedRoom"] == 1 and checkpoint["ash"] > 0
+        interrupted = inspect("read")
+        p = interrupted["profile"]
+        assert interrupted["checkpoint"] is None and p["interrupted"] == 1 and p["deaths"] == 0
+        assert p["lastRun"] == {**checkpoint, "outcome": "interrupted"}
+        assert p["ash"] == p["totalAsh"] == checkpoint["ash"]
+        print("Interrupted attempt credited", p["ash"], "ash", flush=True)
+        adb("shell", "input", "tap", int(w*.705), returned[-1])
+        verify("restored", resumed)
+        death = inspect("death")
+        verify("death", summon_screen(True), ritual_panel)
+        q = death["profile"]
+        assert q["started"] == 2 and q["deaths"] == 1 and q["completed"] == 1
+        assert q["lastRun"]["outcome"] == "death" and q["lastRun"]["ash"] > 0
+        assert q["ash"] == q["totalAsh"] == p["ash"] + q["lastRun"]["ash"]
+        returned = restart("after-death")
+        assert inspect("read") == death
+        print("Death survived a second force-stop with", q["ash"], "ash and no duplicate", flush=True)
+    else:
+        repeated = restart("interrupted-again")
+        assert repeated == returned
+    adb("shell", "input", "tap", int(w*.705), returned[-1])
+    *_, start_x, _ = verify("revived", resumed)
     # Software rendering can deliver both ends of a timed swipe before
     # the next WebView frame. Hold a real pointer through the observation.
     x, y = int(h*.30), int(h*.79)
@@ -165,4 +267,4 @@ if __name__ == "__main__":
     finally:
         adb("shell", "input", "touchscreen", "motionevent", "UP", int(h*.345), y)
     assert adb("shell", "pidof", PACKAGE).strip()
-    print("Android OK: full landscape, touch pause, 3 HOME/foreground pauses, resume, stick movement")
+    print("Android OK: first summon, landscape, touch pause, 3 HOME pauses, 2 force-stops, return, stick movement")

@@ -130,3 +130,44 @@ test('failed writes during combat warn immediately and in pause, then clear on a
   g.pauseGame(true);
   assert.equal(get(g,'pause-warning').hidden,true);
 });
+
+test('HOME between using a portal and presenting the next room holds that door until resume',()=>{
+  const g=game(.2);
+  const a=g.attempts;
+  const id=a.current.id;
+  g.player.x=g.WORLD.portal.x;
+  g.input.usePressed=true;
+  g.update(g.Physics.STEP);
+  g.document.fire('pause');
+  g.advanceFrame(1000);
+  assert.equal(g.WORLD.roomIndex,1);
+  assert.equal(a.current.id,id);
+  assert.equal(a.profile.lastRun,null);
+  assert.equal(get(g,'pause-modal').hidden,false);
+  g.document.fire('resume');
+  g.advanceFrame(2000);
+  assert.equal(g.WORLD.roomIndex,1);
+  get(g,'btn-resume').fire('click');
+  g.advanceFrame(3000);
+  assert.equal(g.WORLD.roomIndex,2);
+  assert.equal(a.current.id,id);
+  assert.equal(a.profile.deaths,0);
+  assert.equal(a.profile.interrupted,0);
+});
+
+test('each reveal paints its own pose and the new game before yielding to the display',()=>{
+  const g=game(.2,{start:false});
+  const painted=[];
+  g.render=()=>painted.push('hp '+g.player.hp);
+  g.drawRitual=(_,first)=>painted.push(first?'standing':'fallen');
+  key(g,'Enter');
+  assert.equal(painted.at(-1),'hp 100');
+  g.hurtPlayer(150,0);
+  g.awaitReturn();
+  assert.equal(painted.at(-1),'fallen');
+  const count=painted.length;
+  g.advanceFrame(2000);
+  assert.equal(painted.length,count);
+  key(g,'Enter');
+  assert.equal(painted.at(-1),'hp 100');
+});
