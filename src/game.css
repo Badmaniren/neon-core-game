@@ -388,19 +388,39 @@ h1 { font: 500 2rem/1.32 Georgia, 'Times New Roman', serif; }
 .guide span { display: block; margin-top: .13rem; color: #e2d4cf; font-size: .77rem; }
 .guide kbd { margin-left: .24rem; }
 .primary {
+  position: relative;
+  isolation: isolate;
   display: flex;
   justify-content: center;
   align-items: center;
   gap: .6rem;
   padding: .76rem 2rem;
   min-height: 44px;
-  border: 1px solid var(--gold);
-  background: linear-gradient(#8a2e32, #571b2c);
+  --cut: polygon(.59rem 0, calc(100% - .59rem) 0, 100% .59rem, 100% calc(100% - .59rem),
+    calc(100% - .59rem) 100%, .59rem 100%, 0 calc(100% - .59rem), 0 .59rem);
+  clip-path: var(--cut);
+  background: linear-gradient(#ffdf93, #b27542 54%, #e9ac5b);
   color: #fff3d3;
-  box-shadow: inset 0 0 0 .15rem #491930, inset 0 0 0 calc(.15rem + 1px) #a65644;
   font-weight: 650;
   font-size: .95rem;
+  text-shadow: 0 .11rem .1rem #390f22;
 }
+.primary::before, .primary::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 1px;
+  clip-path: var(--cut);
+  background: #341525;
+}
+.primary::after {
+  inset: .2rem;
+  background: linear-gradient(#a43d3e, #772436 48%, #591b2b);
+  box-shadow: inset 0 1px #d97e5b, inset 0 -1px #a44b3b;
+}
+.primary:focus-visible { background: var(--ivory); }
+.primary:focus-visible::before { inset: 2px; }
+.primary:active::after { background: #a03836; box-shadow: inset 0 .18rem #661c29; }
 .primary svg { color: var(--gold); }
 
 @media (hover: hover) {

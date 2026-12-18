@@ -1,7 +1,8 @@
 // Gate the first simulation tick on actual local image loads. A broken
 // WebView cache should produce a retry prompt, never an invisible fight.
 const Assets = (() => {
-  const list = ['actors', 'foes', 'sky', 'sky-ember', 'sky-moon', 'hills', 'gallery', 'city', 'spires', 'stone', 'crest', 'relics'];
+  const list = ['actors', 'foes', 'sky', 'sky-ember', 'sky-moon', 'hills', 'gallery', 'city', 'spires',
+    'stone', 'crest', 'relics', 'inscription', 'dais'];
   const images = {};
   const loading = document.getElementById('loading');
   const status = document.getElementById('load-status');

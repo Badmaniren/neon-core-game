@@ -34,7 +34,10 @@
   <symbol id="i-pause" viewBox="0 0 40 40"><path d="M9 9l8-3v25l-8 3zm15 0 8-3v25l-8 3z"/></symbol>
   <symbol id="i-play" viewBox="0 0 40 40"><path d="M10 4l24 16-24 16z"/></symbol>
   <symbol id="i-found" viewBox="0 0 16 20">
-    <path fill-rule="evenodd" d="M1 1h14v18l-7-4-7 4zm2 7 4 4 6-7-1.6-1.3L7 9 4.5 6.5z"/>
+    <path d="M1 1h14v13l-7 6-7-6z"/>
+    <path fill="#751b32" d="M2 2h12v11l-6 5-6-5z"/>
+    <path d="M8 3l4 6-4 6-4-6z"/>
+    <path fill="#471126" d="M8 6l1.5 3L8 12 6.5 9z"/>
   </symbol>
   <symbol id="i-book" viewBox="0 0 40 40">
     <path fill-rule="evenodd" d="M2 7l6-2 12 4 12-4 6 2v25l-6-2-12 5-12-5-6 2zm3 3v18l3-1 10 4V12L8 8zm17 2v19l10-4 3 1V10l-3-2z"/>
@@ -144,10 +147,11 @@
   <canvas id="ritual-art" width="520" height="390" aria-hidden="true"></canvas>
   <div class="ritual-panel">
     <div class="heading">
-      <div class="kicker" id="ritual-kicker">Ashen Blade</div>
+      <img id="inscription" src="src/inscription.png" alt="Ashen Blade" width="232" height="48">
+      <div class="kicker" id="ritual-kicker" hidden></div>
       <h1 id="ritual-title">Первый призыв</h1>
     </div>
-    <p id="invocation">Последователи мёртвого Бога призвали тебя уничтожить богинь.</p>
+    <p id="invocation">Последователи мёртвого Бога призвали тебя, чтобы ты уничтожил богинь.</p>
     <dl id="last-run" hidden>
       <div><dt>Зал</dt><dd id="result-room"></dd></div>
       <div><dt>Лучший зал</dt><dd id="result-best"></dd></div>

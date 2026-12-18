@@ -21,7 +21,9 @@ const Ritual = (() => {
   function show(profile,status) {
     const last = profile.lastRun;
     const first = !profile.summoned;
-    el('ritual-kicker').textContent = first ? 'Ashen Blade' : 'Попытка '+last.number+' · '+label[last.outcome];
+    el('ritual-kicker').hidden = first;
+    el('inscription').hidden = !first;
+    if (!first) el('ritual-kicker').textContent = 'Попытка '+last.number+' · '+label[last.outcome];
     el('ritual-title').textContent = first ? 'Первый призыв' : 'Ритуал возвращения';
     el('invocation').hidden = !first;
     el('last-run').hidden = !last;

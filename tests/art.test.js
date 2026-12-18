@@ -139,3 +139,33 @@ test('all runtime scripts, stylesheets and images are local and packaged', () =>
     assert.ok(read(file).length, file);
   }
 });
+
+test('ritual props and lettering match the offline pixel brush and fit both hero poses', () => {
+  const {inflateSync}=require('node:zlib');
+  const {inscription,dais}=require('../art/ritual.cjs');
+  for(const [name,generate,w,h] of [['inscription',inscription,232,48],['dais',dais,520,390]]){
+    const surface=generate();
+    assert.deepEqual(imageSize(name),{width:w,height:h});
+    assert.equal(surface.w,w);
+    assert.equal(surface.h,h);
+    // Compare actual pixels, not compressor output across Node versions.
+    const png=read('src/'+name+'.png');
+    const start=png.indexOf('IDAT');
+    assert.ok(start>4);
+    const raw=inflateSync(png.subarray(start+4,start+4+png.readUInt32BE(start-4)));
+    const row=4*w+1;
+    assert.equal(raw.length,row*h);
+    for(let y=0;y<h;y++){
+      assert.equal(raw[row*y],0);
+      for(let x=0;x<w;x++) assert.equal(raw.readUInt32BE(y*row+1+4*x),surface.data[y*w+x]);
+    }
+  }
+  const plate=dais();
+  const poses=readTable('atlas.js','ATLAS').greatsword;
+  for(const [,,w,h,ox,oy] of [poses.idle[0],poses.fallDeath[6]]){
+    assert.ok(260-ox*2>0 && 260+(w-ox)*2<plate.w);
+    assert.ok(294-oy*2>0);
+    assert.equal(h-oy,1);
+    assert.equal(plate.data[294*plate.w+260]&255,255);
+  }
+});

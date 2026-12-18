@@ -105,48 +105,21 @@ function drawRitual(plate, first) {
   c.drawImage(sky,cx-sky.width/2,-86);
   c.drawImage(images.spires,cx-images.spires.width/2,-74);
   c.drawImage(images.city,cx-images.city.width/2,-65);
+  tile('arch',-60,-62);
   tile('rail',20,244);
-  tile('floor',-126,318);
-  c.fillStyle='#160d20';
-  c.fillRect(0,318,520,72);
-  for (const [y,width] of [[315,376],[305,330],[295,276]]) {
-    c.fillStyle='#100c19';
-    c.fillRect(cx-width/2,y,width,15);
-    c.fillStyle='#473041';
-    c.fillRect(cx-width/2,y,width,3);
-    c.fillStyle='#77504c';
-    c.fillRect(cx-width/2,y,width,1);
-    c.fillStyle='#2d1f32';
-    c.fillRect(cx-width/2+5,y+5,width-10,4);
-  }
-  for(const x of [114,406]) {
+  for(const x of [109,411]) {
     tile('post',x-18,204);
-    const fire=c.createRadialGradient(x,204,1,x,204,47);
+    const fire=c.createRadialGradient(x,202,1,x,202,54);
     fire.addColorStop(0,'#ff934dcc'); fire.addColorStop(1,'#e6412600');
-    c.fillStyle=fire; c.fillRect(x-48,156,96,96);
-    for(let i=0;i<15;i++){
-      const h=12+Math.round(9*Math.cos((i-7)*.32)+4*Math.sin(i*1.6));
-      c.fillStyle='#ee5328';
-      c.fillRect(x-7+i,207-h,1,h);
-      c.fillStyle='#ffcb53';
-      c.fillRect(x-7+i,207-Math.ceil(h*.55),1,Math.ceil(h*.55));
-    }
+    c.fillStyle=fire;
+    c.fillRect(x-54,148,108,108);
   }
-  const shade=c.createRadialGradient(cx,190,88,cx,190,277);
-  shade.addColorStop(0,'#11081600'); shade.addColorStop(1,'#100d19ef');
-  c.fillStyle=shade; c.fillRect(0,0,520,390);
-  // A thin pixel ellipse on the plinth frames both the standing and fallen pose.
-  for(const radius of [92,106]){
-    for (let i=0;i<700;i++) {
-      const t=i*Math.PI/350;
-      c.fillStyle=radius===92?'#cb693e':'#f9b45c';
-      c.fillRect(cx+Math.round(Math.cos(t)*radius),foot+Math.round(Math.sin(t)*radius*.092),1,1);
-    }
-  }
-  for(let i=0;i<89;i++){
-    c.fillStyle=i%4?'#ffa959c9':'#ffe69f';
-    c.fillRect((i*179+11)%483+15,55+(i*73)%270,1+i%2,1+i%3);
-  }
+  tile('floor',-136,326);
+  c.drawImage(images.dais,0,0);
+  const shade=c.createRadialGradient(cx,190,130,cx,190,281);
+  shade.addColorStop(0,'#11081600'); shade.addColorStop(1,'#100d19e0');
+  c.fillStyle=shade;
+  c.fillRect(0,0,520,390);
   const poses=ATLAS.greatsword;
   const [x,y,w,h,ox,oy]=first?poses.idle[0]:poses.fallDeath[6];
   c.drawImage(images.actors,x,y,w,h,cx-ox*2,foot-oy*2,w*2,h*2);
