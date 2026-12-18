@@ -86,7 +86,9 @@ test('the return screen summarizes the old run without keeping its stats or bloc
   assert.ok(g.ritual.hidden);
   g.loop(16);
   g.awaitReturn();
-  assert.equal(byId('last-run').textContent, 'Зал 3 · Пепел 202');
+  assert.equal(byId('result-room').textContent, '3');
+  assert.equal(byId('result-ash').textContent, '+202');
+  assert.equal(byId('result-bank').textContent, '202');
   byId('btn-summon').click();
   assert.equal(g.player.souls, 0);
   g.WORLD.enemies = [];

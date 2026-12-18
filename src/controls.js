@@ -99,7 +99,14 @@ const Controls = (() => {
     window.addEventListener('pointerup', e => release(e.pointerId));
     window.addEventListener('pointercancel', e => release(e.pointerId));
     window.addEventListener('keydown', e => {
-      if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (Assets.ready && !document.getElementById('ritual-modal').hidden &&
+          ['Enter','NumpadEnter','Space'].includes(e.code)) {
+        e.preventDefault();
+        if (!e.repeat) document.getElementById('btn-summon').click();
+        return;
+      }
+      if (e.repeat) return;
       if (e.code === 'Escape' || e.code === 'KeyP') {
         pause();
         return;

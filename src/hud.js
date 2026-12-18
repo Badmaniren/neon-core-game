@@ -54,6 +54,7 @@ const hud = (() => {
   }
 
   let unlockUntil = 0;
+  let warningUntil = 0;
   function unlock(rel,change) {
     const notice=byId('unlock');
     notice.hidden=false;
@@ -69,6 +70,14 @@ const hud = (() => {
     byId('unlock').hidden=true;
   }
   function update() {
+    if (changed('storage',progress.status)) {
+      Ritual.warning('storage-toast',progress.status);
+      warningUntil = progress.status ? simulationTime+5 : 0;
+    }
+    if (warningUntil && simulationTime>=warningUntil) {
+      warningUntil=0;
+      byId('storage-toast').hidden=true;
+    }
     if (unlockUntil) {
       const seconds=unlockUntil-simulationTime;
       if (seconds<=0) {

@@ -7,6 +7,7 @@
 <title>ASHEN BLADE</title>
 <link rel="stylesheet" href="src/game.css">
 <link rel="stylesheet" href="src/relics.css">
+<link rel="stylesheet" href="src/ritual.css">
 <link rel="icon" href="src/crest.png">
 </head>
 <body>
@@ -71,6 +72,7 @@
   <div class="notice" id="unlock" role="status" hidden>
     <strong id="unlock-title"></strong><span id="unlock-detail"></span>
   </div>
+  <div id="storage-toast" class="notice" role="alert" hidden></div>
   <div class="controls-row">
     <div id="stick-zone" aria-label="Движение">
       <div class="stick-base">
@@ -103,6 +105,7 @@
     <div><svg><use href="#i-ash"/></svg><div><b>Спуск <kbd>S</kbd></b><span>В прыжке — вниз и удар</span></div></div>
   </div>
   <div id="inventory" hidden></div>
+  <p class="storage-warning" id="pause-warning" hidden></p>
   <div class="pause-bottom">
     <div class="toggles">
       <button id="toggle-sound">Звук</button>
@@ -132,12 +135,26 @@
   <div id="book-content" tabindex="0"></div>
 </section>
 <section class="screen" id="ritual-modal" role="dialog" aria-modal="true" aria-labelledby="ritual-title">
-  <div class="heading">
-    <div class="kicker">Ashen Blade</div>
-    <h1 id="ritual-title">Первый призыв</h1>
+  <canvas id="ritual-art" width="520" height="390" aria-hidden="true"></canvas>
+  <div class="ritual-panel">
+    <div class="heading">
+      <div class="kicker" id="ritual-kicker">Ashen Blade</div>
+      <h1 id="ritual-title">Первый призыв</h1>
+    </div>
+    <p id="invocation">Последователи мёртвого Бога призвали тебя уничтожить богинь.</p>
+    <dl id="last-run" hidden>
+      <div><dt>Зал</dt><dd id="result-room"></dd></div>
+      <div><dt>Лучший зал</dt><dd id="result-best"></dd></div>
+      <div><dt>Врагов убито</dt><dd id="result-kills"></dd></div>
+      <div><dt>Боссов побеждено</dt><dd id="result-bosses"></dd></div>
+      <div class="ash"><dt><svg><use href="#i-ash"/></svg> Пепел за забег</dt><dd id="result-ash"></dd></div>
+      <div class="ash"><dt>В запасе</dt><dd id="result-bank"></dd></div>
+    </dl>
+    <p id="interruption" hidden>Учтены только награды зачищенных залов.</p>
+    <p class="storage-warning" id="ritual-warning" role="alert" hidden></p>
+    <button class="primary" id="btn-summon">Начать</button>
   </div>
-  <div id="last-run" hidden></div>
-  <button class="primary" id="btn-summon">Начать</button>
+  <span class="game-version" aria-label="Версия 0.3.1">0.3.1</span>
 </section>
 <div class="screen" id="loading" role="status">
   <div class="crest"></div>
@@ -166,6 +183,7 @@
 <script src="src/renderer.js"></script>
 <script src="src/book.js"></script>
 <script src="src/hud.js"></script>
+<script src="src/ritual.js"></script>
 <script src="src/game.js"></script>
 </body>
 </html>

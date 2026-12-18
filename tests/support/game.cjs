@@ -64,6 +64,7 @@ function game(random = 0, {storage = require('./storage.cjs')(), start = true} =
   vm.runInContext(`
     sfx = new Proxy({}, { get: () => () => {} });
     window.render = () => {};
+    window.drawRitual = () => {};
     Object.assign(window, { player, input, cam, Physics, Relics, RelicCombat, attempts, progress, ritual });
     window.awaitReturn = () => {
       for (let i=0; i<6 && ritual.hidden; i++) advanceFrame(prev+100);

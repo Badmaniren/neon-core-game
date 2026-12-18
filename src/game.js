@@ -124,14 +124,7 @@ function inPlay() {
 function showRitual() {
   Controls.clear();
   hud.dialog(true);
-  const first = !attempts.profile.summoned;
-  document.getElementById('ritual-title').textContent = first ? 'Первый призыв' : 'Ритуал возвращения';
-  const last = attempts.profile.lastRun;
-  document.getElementById('last-run').hidden = !last;
-  if (last) document.getElementById('last-run').textContent = 'Зал '+last.room+' · Пепел '+last.ash;
-  summon.textContent = first ? 'Начать' : 'Восстановить тело';
-  ritual.hidden = false;
-  summon.focus();
+  Ritual.show(attempts.profile,progress.status);
 }
 
 function startAttempt() {
@@ -168,7 +161,10 @@ function pauseGame(value) {
   paused = value;
   hud.dialog(paused);
   document.getElementById('pause-modal').hidden = !paused;
-  if (paused) document.getElementById('btn-resume').focus();
+  if (paused) {
+    Ritual.warning('pause-warning',progress.status);
+    document.getElementById('btn-resume').focus();
+  }
   alignClock();
 }
 
@@ -512,7 +508,11 @@ function loop(now) {
 function advanceFrame(now) {
   const elapsed = Math.max(0, Math.min(0.1, (now - prev) / 1000));
   prev = now;
-  if (!Assets.ready || paused || !ritual.hidden) return;
+  if (!Assets.ready || paused) return;
+  if (!ritual.hidden) {
+    Ritual.paint();
+    return;
+  }
   if (transition?.kind === 'death') {
     transition.age += elapsed;
     render();

@@ -1,0 +1,112 @@
+/* A single illustrated plate. Only the results and summon button are live. */
+#ritual-modal {
+  isolation: isolate;
+  align-items: flex-end;
+  background: #100d19;
+  backdrop-filter: none;
+  padding-right: max(4.5vw, env(safe-area-inset-right), var(--safe-area-inset-right,0px));
+}
+#ritual-art {
+  position: absolute;
+  z-index: -2;
+  inset: 0 auto 0 0;
+  height: 100%;
+  width: min(52vw,127vh);
+  object-fit: cover;
+}
+#ritual-modal::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(90deg, transparent 30%, #100d19 min(52vw,127vh)),
+    radial-gradient(ellipse at 68% 52%, #8d393122, transparent 60%);
+}
+.ritual-panel {
+  width: min(50vw,36rem);
+  margin-right: max(0px, (48vw - 36rem) / 2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(.55rem,3.8vh,1.2rem);
+}
+.ritual-panel h1 {
+  margin-top: .24rem;
+  color: #ffefd2;
+  font-size: clamp(1.7rem,4.35vw,2.48rem);
+  text-shadow: 0 .11rem .85rem #cb5c413b;
+}
+.ritual-panel .kicker { font-size: .73rem; letter-spacing: .13rem; }
+.ritual-panel .kicker::before, .ritual-panel .kicker::after { width: 3rem; }
+#invocation {
+  font: 1.15rem/1.49 Georgia, serif;
+  max-width: 20em;
+  color: #dec8bd;
+  text-wrap: balance;
+  margin-bottom: .48rem;
+}
+#last-run {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-block: 1px solid #bc795757;
+  padding: .5rem 0 0;
+  column-gap: 1rem;
+  text-align: left;
+}
+#last-run > div {
+  padding: .27rem .22rem;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem;
+}
+#last-run dt { font-size: .84rem; line-height: 1.23; color: #dfcfc5; }
+#last-run dd { font-weight: 650; color: #fff3da; overflow-wrap: anywhere; min-width: 0; }
+#last-run .ash { border-top: 1px solid #bc79574d; padding-block: .62rem; margin-top: .3rem; }
+#last-run .ash :is(dt,dd) { color: #ffcb82; }
+#last-run .ash svg { vertical-align: -.1rem; }
+#interruption, .storage-warning {
+  font-size: .82rem;
+  line-height: 1.35;
+  text-wrap: balance;
+  color: #d7bec1;
+}
+.storage-warning, #storage-toast { color: #ffb59c; }
+#storage-toast {
+  top: auto;
+  bottom: max(1.2rem, env(safe-area-inset-bottom), var(--safe-area-inset-bottom,0px));
+  max-width: min(44vw,28rem);
+  white-space: normal;
+  text-wrap: balance;
+  width: max-content;
+  font-size: .86rem;
+  background: #201122ed;
+  padding: .46rem .8rem;
+}
+#btn-summon { min-width: min(100%,16.8rem); max-width: 100%; touch-action: manipulation; }
+#btn-summon:focus-visible { outline: 1px solid #e8ba81; }
+#btn-summon:active { background: #9c3d3a; }
+.game-version {
+  position: absolute;
+  left: max(.95rem,env(safe-area-inset-left),var(--safe-area-inset-left,0px));
+  bottom: max(.6rem,env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px));
+  color: #c3a497;
+  font-size: .74rem;
+  letter-spacing: .08rem;
+}
+@media (orientation: landscape) and (max-height: 356px) {
+  .ritual-panel { gap: .55rem; }
+  .ritual-panel h1 { font-size: 1.78rem; }
+  .ritual-panel .kicker::before, .ritual-panel .kicker::after { width: 1.75rem; }
+  #last-run { padding-top: .24rem; }
+  #last-run .ash { padding-block: .35rem; margin-top: .15rem; }
+}
+@media (orientation: portrait) {
+  #ritual-modal { align-items: center; padding-bottom: max(6vh, env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px)); }
+  #ritual-art { width: 100%; height: 45vh; object-position: center 64%; }
+  #ritual-modal::before { background: linear-gradient(transparent 27vh,#100d19 45vh); }
+  .ritual-panel { width: min(100%,32rem); margin: auto 0 0; gap: .8rem; }
+  .ritual-panel h1 { font-size: 1.95rem; }
+}
