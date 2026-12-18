@@ -117,6 +117,8 @@
 .relic-card .rarity { font-size: .65rem; letter-spacing: .15em; color: #d9b792; text-transform: uppercase; }
 .relic-card p { font-size: .84rem; color: #eee4d8; line-height: 1.37; text-wrap: balance; }
 .relic-card kbd { position: absolute; top: .65rem; left: .65rem; }
+.discovered { color: #ffce82; font-size: 1.16rem; }
+.relic-card .discovered { position: absolute; right: .6rem; top: .47rem; font-size: 1.42rem; }
 .relic-card:focus-visible, .relic-card:active { border-color: var(--accent); filter: brightness(1.16); }
 .preview {
   margin-top: auto;
@@ -168,7 +170,17 @@
 }
 #book-back { justify-self: start; font-size: 1.9rem; line-height: 1; }
 #book-back span { font-size: .88rem; }
-#book-count { justify-self: end; font: bold .9rem Georgia,serif; color: #ffdea6; }
+.book-counts {
+  justify-self: end;
+  text-align: right;
+  white-space: nowrap;
+  color: #d7bec1;
+  font-size: .75rem;
+  line-height: 1.4;
+}
+.book-counts div:first-child { color: #ffce82; font-size: .83rem; font-weight: 600; }
+.book-counts svg { vertical-align: -.1rem; }
+.book-grid .discovered { margin-right: .25rem; vertical-align: -.14rem; }
 .book-pages { display: flex; }
 .book-pages button { color: #d0b8ac; padding-inline: 1.45rem; }
 .book-pages [aria-pressed=true] {
@@ -242,7 +254,9 @@
   .relic-card p { font-size:.96rem; }
   .book-open { right: .4rem; padding-inline: .47rem; }
   .book-open span, #book-back span { display:none; }
-  .book-pages button { padding-inline:.82rem; }
+  .book-nav { grid-template-columns: auto 1fr auto; }
+  .book-pages { justify-content:center; }
+  .book-pages button { padding-inline:.44rem; }
   #book-modal { padding-inline:.74rem; }
   #book-content { padding-inline: .12rem; }
   #unlock { top: 19%; padding-inline:1rem; }

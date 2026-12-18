@@ -3,6 +3,12 @@
 function relicIcon(r) {
   return '<i class="relic-art" aria-hidden="true" style="background-position:'+(r.icon*100/(Relics.pool.length-1))+'% 0"></i>';
 }
+function discoveryMark(id, pair=false) {
+  const known = pair ? attempts.profile.links : attempts.profile.relics;
+  if (!known.includes(id)) return '';
+  return '<svg class="discovered" role="img" aria-label="'+(pair?'Связка открыта':'Реликвия найдена')
+    +'"><use href="#i-found"/></svg>';
+}
 
 const RelicBook = (() => {
   const el=id=>document.getElementById(id);
@@ -50,7 +56,7 @@ const RelicBook = (() => {
       const warning=breaks.length ? '<small class="lost">Связка исчезнет при выборе · '+breaks.join(' / ')+'</small>' : '';
       const bucket=active?unlocked:now?ready:first||second?partial:rest;
       bucket.push('<article class="pair'+(active?' owned':now?' possible':'')+'" data-link="'+link.id+'"><div class="book-pair">'
-        +tile(a,first)+tile(b,second)+'</div><div><strong>'+link.name+'</strong><small>'+a.name+' + '+b.name
+        +tile(a,first)+tile(b,second)+'</div><div>'+discoveryMark(link.id,true)+'<strong>'+link.name+'</strong><small>'+a.name+' + '+b.name
         +'</small><p>'+link.desc+'</p>'+warning+'</div></article>');
     }
     el('book-count').textContent=unlocked.length+' / '+Relics.links.length;
@@ -69,7 +75,7 @@ const RelicBook = (() => {
       const tag=choice?' data-offer="'+r.id+'"':'';
       const rank=Relics.rankText(player,r,choice);
       bucket.push('<article class="item'+(active?' owned':'')+'"'+tag+'>'+tile(r,active||choice)
-        +'<div><strong>'+r.name+rank+'</strong><small>'+status+'</small><p>'
+        +'<div>'+discoveryMark(r.id)+'<strong>'+r.name+rank+'</strong><small>'+status+'</small><p>'
         +details(r,choice)+'</p></div></article>');
     }
     el('book-count').textContent=Object.keys(player.ranks).length+' / '+Relics.pool.length;
@@ -80,6 +86,11 @@ const RelicBook = (() => {
   function page(pairs) {
     links.setAttribute('aria-pressed',String(pairs));
     items.setAttribute('aria-pressed',String(!pairs));
+    const registry=pairs ? Relics.links : Relics.pool;
+    const known=pairs ? attempts.profile.links : attempts.profile.relics;
+    const found=registry.filter(r=>known.includes(r.id)).length;
+    el('book-known').textContent=(pairs?'Открыто ':'Найдено ')+found+'/'+registry.length;
+    el('book-current').textContent=pairs?'Активно':'За забег';
     const offered=pausedForModal ? Array.from(cardsContainer.children,c=>Relics.byId.get(c.dataset.relic)) : [];
     content.innerHTML=pairs ? showLinks(offered) : showItems(offered);
     content.scrollTop=0;

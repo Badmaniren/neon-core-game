@@ -97,6 +97,17 @@ const Attempts = (() => {
       return true;
     }
 
+    function discover(id, gained) {
+      if (!current) return;
+      const {relics,links} = profile;
+      const count = relics.length + links.length;
+      if (!relics.includes(id)) relics.push(id);
+      for (const link of gained) if (!links.includes(link.id)) links.push(link.id);
+      // Discoveries are immediate, even in an unfinished room. Keep its
+      // unconfirmed ash and kills out of the existing checkpoint.
+      if (count !== relics.length + links.length) store.save();
+    }
+
     function settle(summary, outcome) {
       if (!summary || data.checkpoint?.id !== summary.id || profile.lastRun?.id === summary.id) return false;
       if (outcome === 'interrupted') profile.interrupted++;
@@ -124,7 +135,7 @@ const Attempts = (() => {
     }
 
     if (data.checkpoint) settle(data.checkpoint,'interrupted');
-    return {get current() {return current;}, profile, begin, enter, confirm, earn, finish};
+    return {get current() {return current;}, profile, begin, enter, confirm, earn, discover, finish};
   }
   return {create};
 })();

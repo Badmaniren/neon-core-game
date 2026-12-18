@@ -99,6 +99,7 @@ const newPlayerState = () => ({
 const player = { ...newRun(), ...newPlayerState() };
 const progress = ProgressStore.open();
 const attempts = Attempts.create(progress,player);
+Relics.onAcquire(player,attempts.discover);
 const DEFEAT_DURATION = .46;
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 let simulationTime = 0;

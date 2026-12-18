@@ -99,6 +99,10 @@ const Relics = (() => {
     return r.desc;
   }
 
+  // Only a successful acquisition on the live character raises this event.
+  // Previews and hypothetical builds must never change the collection.
+  const observers = new WeakMap();
+  function onAcquire(p, listener) { observers.set(p, listener); }
   function apply(p, r) {
     if (!r.available(p)) return false;
     const {gained,lost} = preview(p,r);
@@ -128,6 +132,7 @@ const Relics = (() => {
       p.maxHp+=rules.poise.hp;
       p.hp+=rules.poise.hp;
     }
+    observers.get(p)?.(r.id,gained);
     return {gained,lost};
   }
 
@@ -158,7 +163,7 @@ const Relics = (() => {
     while (cards.length<3 && options.length) draw(options);
     return cards;
   }
-  return { pool, byId, links, rules, seconds, active, preview, offer, rankText, description };
+  return { pool, byId, links, rules, seconds, active, preview, offer, rankText, description, onAcquire };
 })();
 const RELIC_POOL = Relics.pool;
 window.RELIC_POOL = RELIC_POOL;

@@ -29,7 +29,7 @@ const hud = (() => {
       +Relics.rankText(player,rel,true);
     const delta = (list,sign) => list.length ? sign+list[0].name+(list.length>1?' и ещё '+(list.length-1):'') : '';
     card.classList.toggle('linked',gained.length>0);
-    card.innerHTML = '<kbd>'+(index+1)+'</kbd><span class="medal">'+relicIcon(rel)
+    card.innerHTML = '<kbd>'+(index+1)+'</kbd>'+discoveryMark(rel.id)+'<span class="medal">'+relicIcon(rel)
       +'</span><span class="rarity">'+label+'</span><strong>'+rel.name+'</strong><p>'+Relics.description(player,rel,true)+'</p>'
       +(gained.length||lost.length ? '<span class="preview">'+delta(gained,'+ ')
         +'<span>'+delta(lost,'− ')+'</span></span>' : '');
