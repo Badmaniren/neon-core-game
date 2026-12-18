@@ -107,10 +107,13 @@ def ritual_panel(size, pixels):
             red += 74 < r < 160 and g < 70 and r > 1.35*b
         if red > .66*len(band):
             rows.append(y)
+    # On WebView the thin rule under the results can also be red. Count
+    # only the interiors of solid bands, preserving the gap for lettering.
+    solid = [mid for lo, mid, hi in zip(rows, rows[1:], rows[2:]) if hi-lo == 4]
     button = 0
-    if len(rows) > .027*h and rows[-1]-rows[0] < .19*h:
-        button = (rows[0]+rows[-1])//2
-        for y in range(int(.46*h), rows[0]-int(.055*h), 2):
+    if len(solid) > .027*h and solid[-1]-solid[0]+4 < .19*h:
+        button = (solid[0]+solid[-1])//2
+        for y in range(int(.46*h), solid[0]-2-int(.055*h), 2):
             for x in range(int(.46*w), int(.95*w), 2):
                 r, g, b = rgb(x, y)
                 gold += r > 215 and 140 < g < 221 and b < 154

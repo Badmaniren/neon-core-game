@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # A disposable Android 15 device for a manual GitHub Actions build.
 set -euo pipefail
+python3 tests/test_android_panel.py
 : "${ANDROID_HOME:?Android SDK required}"
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
 export ANDROID_SERIAL=emulator-5554
