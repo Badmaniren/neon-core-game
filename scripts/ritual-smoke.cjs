@@ -231,6 +231,65 @@ module.exports=async function checkRitual(browser,url) {
     await ready();
     assert.deepEqual((await summary(page)).profile,q);
     assert.ok(await page.evaluate(()=>localStorage.getItem('ashen.progress')===localStorage.getItem('ashen.progress.backup')));
+    console.log('OK  backup recovery after a damaged primary save');
+
+    // Deny the real Web Storage call at the exact moment of settlement.
+    // Memory keeps the fatal room, while a cold start can only pay room 1.
+    await page.tap('#btn-summon');
+    await clearRoom(page);
+    await interact(page,'portal');
+    await page.waitForFunction(()=>WORLD.roomIndex===2);
+    const durable=await summary(page);
+    const inMemory=await page.evaluate(()=>{
+      const enemy=WORLD.enemies[0];
+      applyAnatomyDamage(enemy,enemy.hp+1,0,false,'greatsword');
+      const set=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(key,value) {
+        if (key==='ashen.progress') throw new DOMException('Full','QuotaExceededError');
+        return set.call(this,key,value);
+      };
+      try {
+        hurtPlayer(999,0);
+        return attempts.profile.ash;
+      } finally { Storage.prototype.setItem=set; }
+    });
+    await page.locator('#ritual-modal').waitFor();
+    const bank=durable.profile.ash+durable.checkpoint.ash;
+    assert.ok(inMemory>bank);
+    assert.match(await page.innerText('#ritual-warning'),/Запись недоступна/);
+    assert.deepEqual(await summary(page),durable);
+    await page.reload();
+    await ready();
+    const recovered=await summary(page);
+    assert.equal(recovered.profile.ash,bank);
+    assert.equal(recovered.profile.deaths,durable.profile.deaths);
+    assert.deepEqual(recovered.profile.lastRun,{...durable.checkpoint,outcome:'interrupted'});
+    assert.equal(recovered.checkpoint,null);
+    console.log('OK  quota failure at death, visible warning and recovery of only confirmed ash');
+
+    // The new tab has already settled the checkpoint. The stale tab may
+    // continue in memory, but must never overwrite either durable slot.
+    await page.tap('#btn-summon');
+    await clearRoom(page);
+    const stale=page, pending=await summary(stale);
+    await open();
+    const settled=await summary(page);
+    assert.equal(settled.profile.ash,bank+pending.checkpoint.ash);
+    assert.deepEqual(settled.profile.lastRun,{...pending.checkpoint,outcome:'interrupted'});
+    await stale.bringToFront();
+    if (await stale.isVisible('#pause-modal')) await stale.tap('#btn-resume');
+    await stale.evaluate(()=>hurtPlayer(999,0));
+    await stale.locator('#ritual-modal').waitFor();
+    assert.match(await stale.innerText('#ritual-warning'),/другом окне/);
+    await stale.close();
+    await page.bringToFront();
+    assert.deepEqual(await summary(page),settled);
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('ashen.progress.backup'))),settled);
+    await page.reload();
+    await ready();
+    assert.deepEqual(await summary(page),settled);
+    console.log('OK  two live tabs, one settlement and no stale overwrite of either copy');
+
     await page.evaluate(()=>localStorage.setItem('ashen.progress','{"version":99}'));
     const snapshot=await page.evaluate(()=>[localStorage.getItem('ashen.progress'),localStorage.getItem('ashen.progress.backup')]);
     await page.reload();
@@ -242,6 +301,6 @@ module.exports=async function checkRitual(browser,url) {
     assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('ashen.progress'),localStorage.getItem('ashen.progress.backup')]),snapshot);
     assert.ok(await page.isVisible('#ritual-warning'));
     assert.deepEqual(errors,[]);
-    console.log('OK  backup recovery and a future profile protected during in-memory play');
+    console.log('OK  a future profile protected during in-memory play');
   } finally { await context.close(); }
 };
