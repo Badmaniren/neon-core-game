@@ -117,7 +117,8 @@
   .ritual-panel { gap: .32rem; }
   #inscription { margin-bottom: .16rem; }
   .ritual-panel h1, #inscription:not([hidden]) ~ h1 { font-size: 1.53rem; line-height: 1.16; }
-  #last-run > div, #last-run .ash { padding-block: .12rem; }
+  #last-run > div, #last-run .ash { padding: .12rem 0; }
+  #last-run dd { line-height: 1.15; }
 }
 @media (orientation: portrait) {
   #ritual-modal { align-items: center; padding-bottom: max(6vh, env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px)); }

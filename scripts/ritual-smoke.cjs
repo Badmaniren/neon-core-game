@@ -3,7 +3,8 @@
 const assert = require('node:assert/strict');
 
 async function checkRitualLayout(page) {
-  const layouts = [[500,240],[568,320],[640,300],[844,390,48,16],[932,430],[1000,480],[1024,768],[320,568]];
+  const layouts = [[500,240],[500,240,40,16],[568,320],[640,300],[844,390,48,16],[932,430],
+    [1000,480],[1024,768],[320,568]];
   for (const [width,height,right=0,bottom=0] of layouts) {
     await page.setViewportSize({width,height});
     const result = await page.evaluate(({right,bottom})=>{
@@ -17,7 +18,7 @@ async function checkRitualLayout(page) {
       if (b.height<44 || b.left<0 || b.right>innerWidth-right || b.bottom>innerHeight-bottom ||
           document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)!==summon) errors.push('button');
       if (art.getContext('2d').getImageData(260,188,1,1).data[3]!==255) errors.push('illustration');
-      for (const field of ritual.querySelectorAll('dd,dt,h1,.kicker')) {
+      for (const field of ritual.querySelectorAll('dd,dt,h1,.kicker,#interruption,#ritual-warning')) {
         const r=field.getBoundingClientRect();
         if (r.width && (r.left<0 || r.top<0 || r.right>innerWidth-right+1 || r.bottom>b.y)) {
           errors.push(field.textContent);
@@ -211,6 +212,15 @@ module.exports=async function checkRitual(browser,url) {
     assert.equal(interrupted.checkpoint,null);
     assert.ok(await page.isVisible('#interruption'));
     assert.equal(await page.textContent('#result-bank'),String(q.ash));
+    // A long total, an interrupted run and a write warning can all share
+    // a short screen. Draw a preview without modifying the saved attempt.
+    await page.evaluate(()=>{
+      const {lastRun}=attempts.profile;
+      Ritual.show({...attempts.profile, bestRoom:222, ash:1490012,
+        lastRun:{...lastRun, number:1004, room:168, kills:1389, bosses:56, ash:27012}},'write');
+    });
+    assert.ok(await page.isVisible('#ritual-warning'));
+    await checkRitualLayout(page);
     await page.reload();
     await ready();
     assert.deepEqual(await summary(page),interrupted);
