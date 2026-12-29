@@ -221,6 +221,11 @@ module.exports=async function checkRitual(browser,url) {
     });
     assert.ok(await page.isVisible('#ritual-warning'));
     await checkRitualLayout(page);
+    // Wider fallback glyphs can wrap the result labels and notices on a
+    // short WebView. Keep the same full layout assertions for this case.
+    await page.evaluate(()=>{ document.body.style.fontFamily='monospace'; });
+    try { await checkRitualLayout(page); }
+    finally { await page.evaluate(()=>{ document.body.style.removeProperty('font-family'); }); }
     await page.reload();
     await ready();
     assert.deepEqual(await summary(page),interrupted);
