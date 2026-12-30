@@ -20,13 +20,14 @@ const hud = (() => {
     const value = Math.round(Math.min(1, Math.max(0, amount)) * 1000) / 1000;
     if (changed(id, value)) byId(id).style.transform = 'scale' + axis + '(' + value + ')';
   };
-  function relicCard(rel, index) {
+  function relicCard(rel, index, remembered=false) {
     const card = document.createElement('button');
     card.className = 'relic-card';
     card.dataset.relic = rel.id;
     const {gained,lost} = Relics.preview(player,rel);
     const label=(rel.weapon ? (player.weaponRelic && player.weaponRelic!==rel.id?'Смена оружия':'Оружие') : 'Реликвия')
-      +Relics.rankText(player,rel,true);
+      +Relics.rankText(player,rel,true)+(remembered?' · Память':'');
+    card.classList.toggle('remembered',remembered);
     const delta = (list,sign) => list.length ? sign+list[0].name+(list.length>1?' и ещё '+(list.length-1):'') : '';
     card.classList.toggle('linked',gained.length>0);
     card.innerHTML = '<kbd>'+(index+1)+'</kbd>'+discoveryMark(rel.id)+'<span class="medal">'+relicIcon(rel)

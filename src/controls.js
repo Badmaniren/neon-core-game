@@ -100,6 +100,11 @@ const Controls = (() => {
     window.addEventListener('pointercancel', e => release(e.pointerId));
     window.addEventListener('keydown', e => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!document.getElementById('memory-modal').hidden) {
+        if (e.code==='Escape') { e.preventDefault(); Ritual.closeMemory(); }
+        return; // Native buttons own keyboard activation while choosing memory.
+      }
+      if (e.target?.id==='btn-memory') return;
       if (Assets.ready && !document.getElementById('ritual-modal').hidden &&
           ['Enter','NumpadEnter','Space'].includes(e.code)) {
         e.preventDefault();

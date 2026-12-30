@@ -162,9 +162,22 @@
     </dl>
     <p id="interruption" hidden>Учтены только награды зачищенных залов.</p>
     <p class="storage-warning" id="ritual-warning" role="alert" hidden></p>
-    <button class="primary" id="btn-summon">Начать</button>
+    <div class="ritual-actions">
+      <button class="primary" id="btn-summon">Начать</button>
+      <button id="btn-memory" aria-haspopup="dialog" hidden>Память</button>
+    </div>
   </div>
   <span class="game-version" aria-label="Версия 0.3.1">0.3.1</span>
+</section>
+<section class="screen" id="memory-modal" role="dialog" aria-modal="true" aria-labelledby="memory-title" hidden>
+  <div class="memory-heading">
+    <button id="memory-back">‹ Назад</button>
+    <h1 id="memory-title">Память пепла</h1>
+  </div>
+  <p>Отметь найденную реликвию. Первый алтарь предложит её среди трёх даров.
+    Ты волен выбрать другой дар. Память исчезает при выходе из игры.</p>
+  <div id="memory-options"></div>
+  <button id="memory-clear">Без отметки</button>
 </section>
 <div class="screen" id="loading" role="status">
   <div class="crest"></div>

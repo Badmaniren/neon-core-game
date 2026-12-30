@@ -531,3 +531,21 @@ test('parry, meteor, echo, steam, fissures and wisps in a crowd settle without d
   assert.equal(p.ward,26);
   assert.equal(w.wisps.length+w.relicFx.length+w.echoes.length+w.fissures.length,0);
 });
+
+test('memory substitutes just one passive draw in an empty build, never a weapon',()=>{
+  const {g,p,r}=setup();
+  for (const marked of r.pool.filter(r=>!r.weapon)) {
+    const cards=r.offer(p,()=>.95,marked.id);
+    assert.equal(new Set(cards).size,3);
+    assert.equal(cards.filter(r=>r.weapon).length,1);
+    assert.ok(cards.includes(marked));
+    assert.ok(cards.every(card=>card.available(p)));
+  }
+  const baseline=Array.from(r.offer(p,()=>.95),r=>r.id);
+  for (const id of ['daggers','unknown',null]) {
+    assert.deepEqual(Array.from(r.offer(p,()=>.95,id),r=>r.id),baseline);
+  }
+  r.byId.get('daggers').apply(p);
+  assert.deepEqual(Array.from(r.offer(p,()=>.95,'aegis'),r=>r.id),
+    Array.from(r.offer(p,()=>.95),r=>r.id));
+});

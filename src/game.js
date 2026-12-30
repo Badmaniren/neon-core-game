@@ -105,6 +105,7 @@ const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 let simulationTime = 0;
 let transition = null;
 let interaction = null;
+let firstAltarMemory = null;
 
 function rectOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
   return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
@@ -130,7 +131,8 @@ function showRitual() {
 }
 
 function startAttempt() {
-  if (ritual.hidden || document.hidden || !Assets.ready || transition || !attempts.begin()) return;
+  if (ritual.hidden || ritual.inert || document.hidden || !Assets.ready || transition || !attempts.begin()) return;
+  firstAltarMemory = Ritual.takeMemory();
   ritual.hidden = true;
   Controls.clear();
   alignClock();
@@ -180,8 +182,10 @@ function openRelicModal() {
   pausedForModal = true;
   hud.dialog(true);
   cardsContainer.innerHTML = '';
-  Relics.offer(player).forEach((rel, index) => {
-    const card = hud.relicCard(rel, index);
+  const memory = WORLD.roomIndex===1 ? firstAltarMemory : null;
+  firstAltarMemory=null;
+  Relics.offer(player,Math.random,memory).forEach((rel, index) => {
+    const card = hud.relicCard(rel, index, rel.id===memory);
     card.onclick = () => {
       if (document.hidden || RelicBook.shown || !pausedForModal || WORLD.shrine.used ||
           card.parentNode !== cardsContainer) return;

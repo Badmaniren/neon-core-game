@@ -17,6 +17,12 @@ async function checkRitualLayout(page) {
       if (ritual.scrollHeight>innerHeight+1 || ritual.scrollWidth>innerWidth+1) errors.push('scroll');
       if (b.height<44 || b.left<0 || b.right>innerWidth-right || b.bottom>innerHeight-bottom ||
           document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)!==summon) errors.push('button');
+      const memory=document.getElementById('btn-memory');
+      if (!memory.hidden) {
+        const m=memory.getBoundingClientRect();
+        if (m.height<44 || m.width<44 || m.left<b.right || m.right>innerWidth-right ||
+            m.bottom>innerHeight-bottom || document.elementFromPoint(m.x+m.width/2,m.y+m.height/2)!==memory) errors.push('memory');
+      }
       if (art.getContext('2d').getImageData(260,188,1,1).data[3]!==255) errors.push('illustration');
       for (const field of ritual.querySelectorAll('dd,dt,h1,.kicker,#interruption,#ritual-warning')) {
         const r=field.getBoundingClientRect();
@@ -308,4 +314,92 @@ module.exports=async function checkRitual(browser,url) {
     assert.deepEqual(errors,[]);
     console.log('OK  a future profile protected during in-memory play');
   } finally { await context.close(); }
+  await checkMemory(browser,url);
 };
+
+// The same-page ritual is distinct from the existing cold-start test.
+async function checkMemory(browser,url) {
+  const context=await browser.newContext({viewport:{width:844,height:390},hasTouch:true,isMobile:true});
+  context.setDefaultTimeout(7500);
+  const errors=[];
+  context.on('weberror',event=>errors.push(event.error().message));
+  await context.addInitScript(()=>{
+    let seed=711;
+    Math.random=()=> (seed=seed*16807%2147483647)/2147483647;
+  });
+  const page=await context.newPage();
+  try {
+    await page.goto(url);
+    await page.waitForFunction(()=>Assets.ready && !ritual.hidden);
+    assert.equal(await page.isVisible('#btn-memory'),false);
+    await page.tap('#btn-summon');
+    await clearRoom(page);
+    const remembered=await pick(page,false);
+    await page.evaluate(()=>hurtPlayer(999,0));
+    await page.locator('#ritual-modal').waitFor();
+    const paid=await summary(page);
+    const durable=await page.evaluate(()=>[localStorage.getItem('ashen.progress'),localStorage.getItem('ashen.progress.backup')]);
+    await page.tap('#btn-memory');
+    assert.equal(await page.locator('#memory-options button').count(),1);
+    assert.equal(await page.locator('#memory-options button').getAttribute('data-relic'),remembered);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isVisible('#memory-modal'),false);
+    await page.keyboard.press('Enter');
+    await page.locator('#memory-modal').waitFor();
+    await page.tap('#memory-options button');
+    assert.match(await page.textContent('#btn-memory'),/✓/);
+    await page.tap('#btn-memory');
+    assert.equal(await page.locator('#memory-options button').getAttribute('aria-pressed'),'true');
+    await page.tap('#memory-clear');
+    assert.equal(await page.textContent('#btn-memory'),'Память');
+    await page.tap('#btn-memory');
+    await page.tap('#memory-options button');
+    assert.deepEqual(await summary(page),paid);
+    assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('ashen.progress'),localStorage.getItem('ashen.progress.backup')]),durable);
+    await checkRitualLayout(page);
+    await page.tap('#btn-memory');
+    if (process.env.MEMORY_SCREENSHOTS) await page.screenshot({path:process.env.MEMORY_SCREENSHOTS+'/memory-menu.png'});
+    await page.tap('#memory-back');
+    await page.tap('#btn-summon');
+    await page.waitForFunction(()=>inPlay() && attempts.profile.started===2);
+    assert.ok(await page.evaluate(()=>player.hp===100 && player.dmg===28 && !player.relics.length &&
+      !Object.keys(player.ranks).length && player.weaponType==='greatsword'));
+    assert.equal((await summary(page)).profile.ash,paid.profile.ash);
+    await clearRoom(page);
+    await interact(page,'shrine');
+    await page.locator('#relic-modal').waitFor();
+    const cards=await page.locator('.relic-card').evaluateAll(nodes=>nodes.map(c=>c.dataset.relic));
+    assert.equal(new Set(cards).size,3);
+    assert.equal(await page.locator('.relic-card.remembered').count(),1);
+    assert.equal(await page.locator('.relic-card.remembered').getAttribute('data-relic'),remembered);
+    assert.equal(await page.evaluate(()=>Array.from(cardsContainer.children).filter(c=>Relics.byId.get(c.dataset.relic).weapon).length),1);
+    if (process.env.MEMORY_SCREENSHOTS) await page.screenshot({path:process.env.MEMORY_SCREENSHOTS+'/memory-altar.png'});
+    const alternate=cards.find(id=>id!==remembered);
+    await page.tap('.relic-card[data-relic="'+alternate+'"]');
+    assert.ok(await page.evaluate(id=>!player.ranks[id],remembered));
+    await interact(page,'portal');
+    await page.waitForFunction(()=>WORLD.roomIndex===2);
+    await clearRoom(page);
+    await interact(page,'shrine');
+    await page.locator('#relic-modal').waitFor();
+    assert.equal(await page.locator('.relic-card.remembered').count(),0);
+    await page.locator('.relic-card').first().tap();
+    await page.evaluate(()=>hurtPlayer(999,0));
+    await page.locator('#ritual-modal').waitFor();
+    assert.equal(await page.textContent('#btn-memory'),'Память');
+    await page.tap('#btn-memory');
+    await page.tap('#memory-options button[data-relic="'+remembered+'"]');
+    const afterDeath=await summary(page);
+    await page.reload();
+    await page.waitForFunction(()=>Assets.ready && !ritual.hidden);
+    assert.equal(await page.textContent('#btn-memory'),'Память');
+    assert.deepEqual(await summary(page),afterDeath);
+    await page.tap('#btn-summon');
+    await clearRoom(page);
+    await interact(page,'shrine');
+    await page.locator('#relic-modal').waitFor();
+    assert.equal(await page.locator('.relic-card.remembered').count(),0);
+    assert.deepEqual(errors,[]);
+    console.log('OK  session memory is optional, first altar only, no save writes, cold start clears mark');
+  } finally { await context.close(); }
+}

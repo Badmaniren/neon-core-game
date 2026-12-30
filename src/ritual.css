@@ -139,3 +139,75 @@
   .ritual-panel { width: min(100%,32rem); margin: auto 0 0; gap: .8rem; }
   .ritual-panel h1 { font-size: 1.95rem; }
 }
+
+/* The choice lives beside the existing summon target, never below the notices. */
+.ritual-actions {
+  display: flex;
+  width: 100%;
+  align-items: stretch;
+  justify-content: center;
+  gap: .4rem;
+}
+.ritual-actions:has(#btn-memory:not([hidden])) #btn-summon {
+  flex: 1;
+  min-width: 0;
+  padding-inline: .5rem;
+}
+#btn-memory, #memory-back, #memory-clear {
+  min-height: 44px;
+  min-width: 44px;
+  color: #ffcf8c;
+  padding: .4rem .65rem;
+  border: 1px solid #b88960;
+  background: #241829;
+  font-size: .85rem;
+  touch-action: manipulation;
+}
+#memory-modal {
+  z-index: 3;
+  justify-content: start;
+  background: radial-gradient(ellipse at top,#32202e,#100d1a 80%);
+  gap: .7rem;
+}
+.memory-heading, #memory-options, #memory-modal > p {
+  width: min(100%,43rem);
+}
+.memory-heading {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+}
+.memory-heading h1 { font-size: 1.65rem; }
+#memory-modal > p {
+  font-size: .88rem;
+  line-height: 1.36;
+  color: #dfcfc5;
+  text-align: left;
+}
+#memory-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr));
+  gap: .5rem;
+}
+#memory-options button {
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+  padding: .6rem;
+  text-align: left;
+  gap: .65rem;
+  border: 1px solid #765645;
+  background: #1b1627;
+  color: var(--accent);
+}
+#memory-options button[aria-pressed=true] {
+  border-color: #ffcf8c;
+  box-shadow: inset 0 0 0 1px #ffcf8c;
+}
+#memory-options button[aria-pressed=true] strong::after { content: ' ✓'; }
+#memory-options .relic-art { font-size: 2.6rem; }
+#memory-options strong { display: block; font-size: .96rem; }
+#memory-options small { display: block; color: #dfcfc5; font-size: .79rem; line-height: 1.35; }
+#memory-clear { align-self: center; flex-shrink: 0; }
+.relic-card.remembered { border-color: #ffcf8c; }
+.relic-card.remembered .rarity { color: #ffcf8c; }

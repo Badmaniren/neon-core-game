@@ -13,6 +13,53 @@ const Ritual = (() => {
     invalid:'Не удалось проверить данные. Профиль не обновлён.'
   };
   let scene = null;
+  let remembered = null;
+  let eligible = [];
+  const memoryButton = el('btn-memory');
+  const memoryModal = el('memory-modal');
+  const ritual = el('ritual-modal');
+  function updateMemoryButton() {
+    memoryButton.hidden = !eligible.length;
+    memoryButton.textContent = remembered ? 'Память ✓' : 'Память';
+    memoryButton.setAttribute('aria-label', remembered ?
+      'Память пепла: '+Relics.byId.get(remembered).name : 'Память пепла');
+  }
+  function closeMemory() {
+    memoryModal.hidden = true;
+    ritual.inert = false;
+    memoryButton.focus();
+  }
+  function chooseMemory(id) {
+    if (memoryModal.hidden || document.hidden ||
+        (id!==null && !eligible.some(r=>r.id===id))) return;
+    remembered = id;
+    updateMemoryButton();
+    closeMemory();
+  }
+  memoryButton.onclick = () => {
+    if (ritual.hidden || memoryButton.hidden || document.hidden) return;
+    const list=el('memory-options');
+    list.innerHTML = '';
+    for (const r of eligible) {
+      const card=document.createElement('button');
+      card.dataset.relic=r.id;
+      card.setAttribute('aria-pressed',String(remembered===r.id));
+      card.innerHTML = relicIcon(r)+'<span><strong>'+r.name+'</strong><small>'+r.desc+'</small></span>';
+      card.onclick=()=>chooseMemory(r.id);
+      list.appendChild(card);
+    }
+    ritual.inert = true;
+    memoryModal.hidden = false;
+    el('memory-back').focus();
+  };
+  el('memory-back').onclick=closeMemory;
+  el('memory-clear').onclick=()=>chooseMemory(null);
+  function takeMemory() {
+    const result=remembered;
+    remembered=null;
+    updateMemoryButton();
+    return result;
+  }
   function warning(id, status) {
     const node=el(id);
     node.hidden = !status;
@@ -21,6 +68,12 @@ const Ritual = (() => {
   function show(profile,status) {
     const last = profile.lastRun;
     const first = !profile.summoned;
+    // Only discovered passives are eligible; the choice is never serialized.
+    eligible = first ? [] : Relics.pool.filter(r=>!r.weapon && profile.relics.includes(r.id));
+    if (!eligible.some(r=>r.id===remembered)) remembered=null;
+    memoryModal.hidden=true;
+    ritual.inert=false;
+    updateMemoryButton();
     el('ritual-kicker').hidden = first;
     el('inscription').hidden = !first;
     if (!first) el('ritual-kicker').textContent = 'Попытка '+last.number+' · '+label[last.outcome];
@@ -44,5 +97,5 @@ const Ritual = (() => {
     drawRitual(el('ritual-art'),scene === 'first');
     scene = null;
   }
-  return {show,paint,warning};
+  return {show,paint,warning,takeMemory,closeMemory};
 })();

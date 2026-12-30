@@ -141,7 +141,7 @@ const Relics = (() => {
     r.available ||= r.weapon || r.id==='poise' ? () => true : p => !p.ranks[r.id];
     r.apply = p => apply(p,r);
   }
-  function offer(p, random=Math.random) {
+  function offer(p, random=Math.random, memory=null) {
     const options = pool.filter(r=>r.available(p));
     const cards = [];
     function draw(list) {
@@ -154,7 +154,8 @@ const Relics = (() => {
     // the player can always choose between a weapon and two passives.
     if (!p.relics.length) {
       draw(options.filter(r=>r.weapon));
-      draw(options.filter(r=>!r.weapon));
+      const recalled = options.find(r=>!r.weapon && r.id===memory);
+      draw(recalled ? [recalled] : options.filter(r=>!r.weapon));
       draw(options.filter(r=>!r.weapon));
     } else {
       draw(options.filter(r=>preview(p,r).gained.length));
