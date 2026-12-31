@@ -97,3 +97,27 @@ test('the return screen summarizes the old run without keeping its stats or bloc
   assert.ok(g.player.x > 110);
   assert.ok(g.ritual.hidden);
 });
+
+test('the ignition cue reads the simulation window, resets on use, expiry and entering a room',()=>{
+  const g=game(.7),p=g.player,w=g.WORLD;
+  const el=g.document.getElementById;
+  g.Relics.byId.get('spur').apply(p);
+  assert.equal(el('ignite-cue').hidden,true);
+  g.RelicCombat.rolled();
+  g.updateHUD();
+  assert.equal(el('ignite-cue').hidden,false);
+  assert.equal(el('ignite-fill').style.transform,'scaleX(1)');
+  p.igniteWindow=g.Relics.rules.spur.window/2;
+  g.updateHUD();
+  assert.equal(el('ignite-fill').style.transform,'scaleX(0.5)');
+  const e=g.createEnemyObj('warden',p.x+40,w.FLOOR_Y,1);
+  g.RelicCombat.melee(e,true,1);
+  g.updateHUD();
+  assert.ok(e.burning && el('ignite-cue').hidden);
+  g.RelicCombat.rolled();p.igniteWindow=g.Physics.STEP/2;
+  g.update(g.Physics.STEP);g.updateHUD();
+  assert.equal(el('ignite-cue').hidden,true);
+  g.RelicCombat.rolled();g.updateHUD();
+  g.enterRoom(2);
+  assert.equal(el('ignite-cue').hidden,true);
+});

@@ -101,7 +101,14 @@ const hud = (() => {
       byId('ward-count').hidden=!player.ward;
       text('ward-count','+'+player.ward);
     }
-    if (changed('ignite',player.igniteWindow>0)) byId('btn-atk').classList.toggle('primed',player.igniteWindow>0);
+    const ignited=player.igniteWindow>0;
+    if (changed('ignite',ignited)) {
+      byId('btn-atk').classList.toggle('primed',ignited);
+      byId('btn-atk').setAttribute('aria-label',ignited ? 'Удар: огненный заряд' : 'Удар');
+      byId('ignite-cue').hidden=!ignited;
+    }
+    // Simulation time, not a CSS animation: hitstop, pause and expiry agree.
+    scale('ignite-fill',Math.ceil(100*player.igniteWindow/Relics.rules.spur.window)/100);
     text('hp-txt', Math.max(0, Math.ceil(player.hp)) + ' / ' + player.maxHp);
     text('atk-txt', player.dmg);
     text('souls-txt', player.souls);

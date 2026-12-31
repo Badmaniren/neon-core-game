@@ -19,6 +19,45 @@
   border-color: #ffe195;
   box-shadow: 0 0 .78rem #ff791e, inset 0 0 1rem #ff9a39;
 }
+/* A shape and remaining-time bar survive the attack cooldown veil and
+   don't depend on recognizing the orange tint. Never enlarge the hit area. */
+#ignite-cue {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #ffe3a0;
+}
+#btn-atk #ignite-cue svg {
+  position: absolute;
+  width: 22%;
+  height: 22%;
+  top: 10%;
+  right: 17%;
+  filter: drop-shadow(0 1px 2px #16090a);
+}
+.ignite-track {
+  position: absolute;
+  left: 22%;
+  width: 56%;
+  bottom: 13%;
+  height: max(3px,.22rem);
+  background: #150a15;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #e7ab696e;
+  overflow: hidden;
+}
+#ignite-fill {
+  display: block;
+  height: 100%;
+  background: #ffe39b;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.crowded #btn-atk.primed { opacity: 1; }
+@media (pointer: fine) and (hover: hover) {
+  #btn-atk #ignite-cue svg { top: 3%; right: 5%; width: .63rem; height: .63rem; }
+  .ignite-track { bottom: 4%; left: 10%; width: 80%; }
+}
 #unlock {
   pointer-events: none;
   width: min(94vw,35rem);

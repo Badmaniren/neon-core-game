@@ -549,3 +549,39 @@ test('memory substitutes just one passive draw in an empty build, never a weapon
   assert.deepEqual(Array.from(r.offer(p,()=>.95,'aegis'),r=>r.id),
     Array.from(r.offer(p,()=>.95),r=>r.id));
 });
+
+test('one fixed pincer encounter makes ward and ignition reward distinct reactions',()=>{
+  function encounter(relic,roll) {
+    const g=game(.7),p=g.player,w=g.WORLD;
+    Object.assign(p,{x:600,y:w.FLOOR_Y-p.h,grounded:true,facing:1});
+    w.platforms=w.platforms.slice(0,3);
+    w.barrels=[]; w.chandeliers=[];
+    if (relic) g.Relics.byId.get(relic).apply(p);
+    const front=g.createEnemyObj('warden',p.x+45,w.FLOOR_Y,1);
+    const rear=g.createEnemyObj('stalker',p.x-48,w.FLOOR_Y,1);
+    Object.assign(front,{state:'windup',timer:.04,atkDuration:.55,facing:-1});
+    Object.assign(rear,{state:'windup',timer:.56,atkDuration:.42,facing:1});
+    w.enemies=[front,rear];
+    const tap=code=>{g.fire('keydown',{code});g.fire('keyup',{code});};
+    let primed=0,ward=0;
+    tap(roll?'KeyL':'KeyK');
+    for(let i=0;i<95;i++) {
+      g.update(g.Physics.STEP);
+      ward=Math.max(ward,p.ward);
+      primed=Math.max(primed,p.igniteWindow);
+      if (roll && i===28) g.fire('keydown',{code:'KeyA'});
+      if (roll && i===45) {g.fire('keyup',{code:'KeyA'});tap('KeyJ');}
+    }
+    return {hp:p.hp,ward,remaining:p.ward,primed,burn:!!front.burning,
+      stunned:front.state==='stunned',frontHp:front.hp,baseHp:front.maxHp};
+  }
+  const plain=encounter(null,false),guard=encounter('aegis',false);
+  assert.ok(plain.stunned && guard.stunned);
+  assert.deepEqual([plain.hp,guard.hp,guard.ward,guard.remaining],[85,99,14,0]);
+  assert.equal(plain.frontHp,guard.frontHp);
+  const evade=encounter(null,true),fire=encounter('spur',true);
+  assert.equal(evade.hp,100);
+  assert.equal(fire.hp,100);
+  assert.equal(fire.frontHp,evade.frontHp);
+  assert.ok(fire.primed>1.3 && fire.burn && !evade.burn);
+});

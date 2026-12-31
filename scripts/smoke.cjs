@@ -490,6 +490,7 @@ async function smoke() {
     await checkBook(page, touch);
     await checkLayouts(page);
     await require('./ritual-smoke.cjs')(browser,page.url());
+    await require('./combat-style-smoke.cjs')(browser,page.url());
     await checkRecovery(page);
     assert.deepEqual(errors, []);
   } finally {
