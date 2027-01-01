@@ -274,6 +274,30 @@ const Actors = (() => {
     ctx.restore();
   }
 
+  // The Wraith commits to a direction and elevation during windup.
+  // A badge above the head communicates the lateral swing, not a hitbox
+  // or a promise that attackY is exactly where the eased actor will be.
+  function wraithTell(x,y,direction,phase) {
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(direction,1);
+    ctx.fillStyle='#17202e';
+    ctx.strokeStyle=phase>.72?'#fff3ac':'#ffb67d';
+    ctx.lineWidth=1.5;
+    ctx.beginPath();
+    ctx.moveTo(-16,-8);ctx.lineTo(9,-8);ctx.lineTo(17,0);
+    ctx.lineTo(9,8);ctx.lineTo(-16,8);ctx.closePath();
+    ctx.fill();ctx.stroke();
+    ctx.strokeStyle='#fff0ce';
+    ctx.lineWidth=2.5;
+    for (const offset of [-8,1]) {
+      ctx.beginPath();
+      ctx.moveTo(offset,-4);ctx.lineTo(offset+5,0);ctx.lineTo(offset,4);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // Strike cues must stay above particles, damage numbers and cloth.
   function signal(e) {
     const x=round(e.x+e.w/2);
@@ -283,6 +307,12 @@ const Actors = (() => {
     if (tell) {
       const y=round(e.y-(boss?41:23));
       const counter = parryCue(e);
+      // Keep the familiar blue parry cross when reachable. Otherwise the
+      // wraith has its own directional silhouette, even without color.
+      if (e.type==='wraith' && !counter) {
+        wraithTell(x,y,e.facing,phase);
+        return;
+      }
       ctx.fillStyle = counter ? '#165376' : '#2c101a';
       ctx.beginPath();
       ctx.moveTo(x-8,y);ctx.lineTo(x,y-11);ctx.lineTo(x+8,y);ctx.lineTo(x,y+11);ctx.fill();

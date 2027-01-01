@@ -172,3 +172,63 @@ test('a platform protects from a ground shockwave that would be lethal on the fl
   update(Physics.STEP);
   assert.equal(p.hp, 0);
 });
+
+test('a wraith pursues an upper ledge then commits its height; drop, jump and parry remain real counters',()=>{
+  function encounter(type,dir,action,ledge=true){
+    const g=game(.7),p=g.player,w=g.WORLD;
+    const floor=w.FLOOR_Y, surface=floor-(ledge?84:0);
+    Object.assign(p,{x:600,y:surface-p.h,grounded:true,facing:dir});
+    w.platforms=w.platforms.slice(0,3);
+    if(ledge) w.platforms.push({x:472,y:surface,w:256,h:22,type:'plat'});
+    w.barrels=[];w.chandeliers=[];
+    const e=g.createEnemyObj(type,p.x+dir*(ledge?110:100),floor,1);
+    w.enemies=[e];
+    const step=()=>g.update(g.Physics.STEP);
+    const tap=code=>{g.fire('keydown',{code});g.fire('keyup',{code});};
+    let ticks=0;
+    while(e.state!=='windup' && ticks++<240) step();
+    assert.equal(e.state,'windup','enemy must acquire and commit naturally');
+    assert.equal(e.facing,-dir);
+    const height=e.attackY, y=e.y;
+    if(action==='drop')g.fire('keydown',{code:'KeyS'});
+    if(action==='jump'){
+      if(!ledge)for(let i=0;i<12;i++)step();
+      g.fire('keydown',{code:'Space'});
+    }
+    if(action==='parry') {
+      while(e.timer>.21)step();
+      assert.ok(g.parryCue(e));
+      tap('KeyK');
+    }
+    if(action==='roll'){
+      while(e.timer>.17)step();
+      tap('KeyL');
+    }
+    if(action==='wall') {
+      // Block the committed horizontal swing, without resetting its clock.
+      const x=(p.x+p.w/2+e.x+e.w/2)/2;
+      w.platforms.push({x:x-4,y:surface-140,w:8,h:180,type:'wall'});
+    }
+    for(let i=0;i<150 && ['windup','strike'].includes(e.state);i++)step();
+    assert.ok(!['windup','strike'].includes(e.state));
+    assert.equal(e.attackY,height,'commitment does not track the next elevation');
+    return {hp:p.hp,stunned:e.state==='stunned',connected:e.connected,ticks,height,y,finalY:e.y,pY:p.y};
+  }
+  for(const dir of [1,-1]){
+    const ghost=encounter('wraith',dir,'stay'),warden=encounter('warden',dir,'stay');
+    assert.equal(ghost.hp,85);
+    assert.equal(warden.hp,76);
+    assert.ok(ghost.ticks<warden.ticks,'the flying pursuer catches the upper ledge sooner');
+    assert.ok(ghost.y<435-54-40);
+    for(const action of ['drop','jump','parry','wall']){
+      const result=encounter('wraith',dir,action);
+      assert.equal(result.hp,100,action);
+      assert.equal(result.stunned,action==='parry');
+      assert.equal(result.connected,action==='parry');
+      if(action==='drop')assert.ok(result.pY>result.finalY+60);
+    }
+    const roll=encounter('wraith',dir,'roll',false);
+    assert.equal(roll.hp,100);
+    assert.equal(roll.connected,false);
+  }
+});
