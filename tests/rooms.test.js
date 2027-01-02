@@ -62,3 +62,32 @@ test('continuous walking and jumps visit every surface, altar and exit in both d
   }
   assert.ok(visits>=200);
 });
+
+test('Moon Vault biases one open balcony slot without changing geometry, counts or RNG consumption',()=>{
+  const hash=require('node:crypto').createHash('sha256');
+  const g=game(.3),w=g.WORLD;
+  let suitable=0,after=0;
+  // Baseline digest from 0038e64 over 3,072 layouts. The chosen balcony
+  // slot is masked by its support (only its type/width may change).
+  // Every other enemy's type, position, HP and damage remain exact.
+  for(const room of [1,2,3,4,5,8])for(let trial=0;trial<512;trial++) {
+    let seed=47033*(trial+1)%2147483647,calls=0;
+    g.generateRoom(room,null,()=>{calls++;return(seed=seed*16807%2147483647)/2147483647;});
+    const options=w.enemies.map((e,i)=>({e,i,p:w.platforms.find(p=>p.type==='plat'&&
+      p.y===e.y+e.h&&e.x>=p.x&&e.x+e.w<=p.x+p.w&&[192,160].includes(p.w)&&
+      Math.abs(p.x+p.w/2-w.shrine.x)>120)})).filter(s=>s.p);
+    const candidate=room===2?(options.find(s=>s.e.x>w.shrine.x)||options[0]):undefined;
+    if(candidate) {
+      suitable++;
+      if(candidate.e.x>w.shrine.x)after++;
+      assert.equal(candidate.e.type,'wraith');
+      assert.equal(candidate.e.grounded,false);
+      assert.equal(candidate.e.hp,Math.round(65*1.25));
+    }
+    const spawns=w.enemies.map((e,i)=>candidate?.i===i?['balcony',candidate.p.x,candidate.p.y]:
+      [e.type,e.x,e.y,e.w,e.h,e.hp,e.dmg]);
+    hash.update(JSON.stringify([room,trial,calls,seed,w.roomWidth,w.platforms,w.barrels,w.chandeliers,w.shrine,w.portal,spawns]));
+  }
+  assert.deepEqual([suitable,after],[431,313]);
+  assert.equal(hash.digest('hex'),'8c66278bdf05598c59a39fb29203afe567188dfa24ca16e9e68400aa65e81144');
+});

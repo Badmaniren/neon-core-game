@@ -186,6 +186,7 @@ window.generateRoom = function(num, player, random = Math.random) {
     // never covers the altar or the approach to the exit.
     let last = -1;
     let repeats = 0;
+    const spawns = [];
     const lane = (start, end) => {
       const count = Math.floor((end - start) / 350);
       const spacing = (end - start) / count;
@@ -203,10 +204,11 @@ window.generateRoom = function(num, player, random = Math.random) {
         // Flip the whole second section to fit the body and braking path.
         if (pattern===1 && x+32-columnEnd<200) mirrored=true;
         const place = (dx, width = 0) => x + (mirrored ? 320 - dx - width : dx);
-        const enemy = (dx, height) => {
-          const e = createEnemyObj(randomType(random), 0, fy - height, num);
-          e.x = place(dx, e.w);
-          W.enemies.push(e);
+        const enemy = (dx, height, openBalcony=false) => {
+          // Consume the same roll for every slot, including the featured one.
+          // Instantiate after layout selection so mirrored widths match type.
+          spawns.push({type:randomType(random),place,dx,height,openBalcony,
+            afterAltar:start>shrineX});
         };
         const ledge = (dx, height, w) => W.platforms.push({ x: place(dx, w), y: fy - height, w, h: 22, type: 'plat' });
         const barrel = (dx, height) => W.barrels.push({ x: place(dx, 26), y: fy - height - 32, w: 26, h: 32, hp: 1 });
@@ -215,8 +217,8 @@ window.generateRoom = function(num, player, random = Math.random) {
           ledge(0, stepHeight, 192);
           ledge(96, 2 * stepHeight, 160);
           lamp(95, 270);
-          if (num > 1 && random() < .42) enemy(142, 2 * stepHeight);
-          else enemy(80, stepHeight);
+          if (num > 1 && random() < .42) enemy(142, 2 * stepHeight,true);
+          else enemy(80, stepHeight,true);
           barrel(20, 0);
         } else if (pattern === 1) {
           const wallX=place(32,48);
@@ -237,6 +239,19 @@ window.generateRoom = function(num, player, random = Math.random) {
     lane(300, shrineX - 124);
     W.platforms.push({ x: shrineX - 96, y: fy - stepHeight, w: 192, h: 22, type: 'plat' });
     lane(shrineX + 124, W.roomWidth - 260);
+    // A lesson in the Moon Vault, not a global increase in ghost numbers.
+    // Prefer an open stepped balcony beyond the altar; a column or a
+    // paired close-range ambush is not a good place to teach the drop.
+    if (num===2) {
+      const featured=spawns.find(s=>s.openBalcony && s.afterAltar) ||
+        spawns.find(s=>s.openBalcony);
+      if (featured) featured.type='wraith';
+    }
+    for (const slot of spawns) {
+      const e=createEnemyObj(slot.type,0,fy-slot.height,num);
+      e.x=slot.place(slot.dx,e.w);
+      W.enemies.push(e);
+    }
   }
 
   // Flames peeking through a solid rim would read as a hazard.
