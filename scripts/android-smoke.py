@@ -3,6 +3,7 @@ from pathlib import Path
 from subprocess import check_output, CalledProcessError, TimeoutExpired
 from time import monotonic, sleep
 import json
+import os
 import struct
 import zlib
 
@@ -135,10 +136,11 @@ def verify(name, check, measure=None):
         sleep(.6)
         try:
             frame, pixels = capture()
-        except TimeoutExpired:
+        except (TimeoutExpired, CalledProcessError) as error:
             if monotonic() >= end:
                 raise
-            print("Emulator busy during screenshot, retrying", flush=True)
+            # Retry only frame acquisition, not assertions or invalid pixels.
+            print(f"Emulator screenshot transfer failed, retrying: {error}", flush=True)
             continue
         if measure:
             frame = measure(frame[:2], pixels)
@@ -202,6 +204,9 @@ if __name__ == "__main__":
     launch()
     sleep(5)  # The activity is launched before WebView finishes its cold start.
     width, height, *_, button_y = verify("first-summon", summon_screen(False), ritual_panel)
+    instrumented = inspect("seed-optional")
+    if not instrumented and os.environ.get("ASHEN_REQUIRE_PROFILE") == "1":
+        raise RuntimeError("Debug WebView is required for this verification")
     adb("shell", "input", "tap", int(width*.705), button_y)
     w, h, initial, hp, _, _ = verify("game", running)
     assert (w, h) == (width, height)
@@ -232,7 +237,7 @@ if __name__ == "__main__":
 
     # The visual launch and force-stop checks also run on an AVD that
     # does not expose a debug WebView. With one, verify non-zero amounts.
-    active = inspect("clear")
+    active = inspect("clear") if instrumented else None
     returned = restart("interrupted")
     if active:
         checkpoint = active["checkpoint"]
@@ -243,6 +248,7 @@ if __name__ == "__main__":
         assert p["lastRun"] == {**checkpoint, "outcome": "interrupted"}
         assert p["ash"] == p["totalAsh"] == checkpoint["ash"]
         print("Interrupted attempt credited", p["ash"], "ash", flush=True)
+        assert inspect("seed") is True
         adb("shell", "input", "tap", int(w*.705), returned[-1])
         verify("restored", resumed)
         death = inspect("death")

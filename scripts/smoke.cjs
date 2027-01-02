@@ -493,6 +493,7 @@ async function smoke() {
     await require('./combat-style-smoke.cjs')(browser,page.url());
     await require('./wraith-smoke.cjs')(browser,page.url());
     await require('./moon-vault-smoke.cjs')(browser,page.url());
+    await require('./android-fixture-smoke.cjs')(browser,page.url());
     await checkRecovery(page);
     assert.deepEqual(errors, []);
   } finally {

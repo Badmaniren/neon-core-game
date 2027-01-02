@@ -61,6 +61,8 @@ jobs:
         run: python3 scripts/check-apk.py android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Launch and interact with the APK on Android 15
+        env:
+          ASHEN_REQUIRE_PROFILE: "1"
         timeout-minutes: 12
         run: bash scripts/emulator.sh android/app/build/outputs/apk/debug/app-debug.apk
 
